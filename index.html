@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <link rel="icon" href="./favicon.ico?v=commonrose1" sizes="16x16 32x32 48x48 64x64">
+  <link rel="apple-touch-icon" href="./assets/butterfly.png?v=commonrose1">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta id="theme-color" name="theme-color" content="#ffffff">
@@ -9,7 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="archive.css">
 </head>
-<body>
+<body data-role="locked">
   <main id="app" aria-live="off">
     <section id="entrance" class="screen entrance" aria-label="Library entrance">
       <div class="breeze" aria-hidden="true"></div>
@@ -53,7 +55,8 @@
       <div class="breeze" aria-hidden="true"></div>
       <header class="desk-header">
         <button class="quiet-btn" id="back-collections">← Collections</button>
-        <span class="kicker" id="number"></span>
+        <div class="order"><span class="kicker" id="number"></span>
+        <select id="order" aria-label="Sort books"><option value="az">A–Z</option><option value="za">Z–A</option><option value="recent">Recent</option></select></div>
         <button class="quiet-btn" id="add-shelf">+ Add book</button>
       </header>
       <h1 id="collection-title"></h1><div id="shelf-scroll" class="shelf-scroll" tabindex="0" aria-label="Bookshelf. Scroll left or right.">
@@ -84,7 +87,8 @@
       </header>
       <button id="leave-quiet" aria-label="Show reading controls">•••</button>
       <div id="meter" aria-hidden="true"></div><div id="reading-scroll" class="reading-scroll" tabindex="0" aria-label="Current chapter">
-        <article id="chapter-content" class="chapter-content" role="tabpanel"></article>
+        <div id="watermark" aria-hidden="true"></div><article id="chapter-content" class="chapter-content" role="tabpanel"></article>
+        <p id="rights" hidden>© Runa. All rights reserved.<br>For personal reading only. Please do not reproduce or redistribute without permission.</p>
         <button id="turn" hidden></button>
       </div>
     </section>
@@ -119,6 +123,8 @@
       <div class="dialog-heading"><h2 id="dialog-title">Add a book</h2><button type="button" class="close-btn" data-close="book-dialog" aria-label="Close">×</button></div>
       <label>Title<input id="book-title" required autocomplete="off" placeholder="Book title"></label>
       <label>Collection<select id="book-category"></select></label>
+      <label>Visibility<select id="visibility"><option value="private">Private · Only me</option><option value="public">Public · All signed-in readers</option><option value="unlisted">Unlisted · Signed-in readers with link</option></select></label>
+      <p id="sharing-help"></p><button type="button" id="share-link" class="text-btn" hidden>Copy reading link</button>
       <label class="file-label">Manuscript <span>(DOCX or PDF)</span><input id="book-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
       <div id="import-status" class="status" role="status">Chapter headings such as Prolog, Chapter 1, Bab 1 and Epilog are detected automatically.</div>
       <div id="chapter-review" class="chapter-review" hidden></div>
@@ -134,11 +140,18 @@
     <label class="file-label">Restore from backup<input id="backup-file" type="file" accept=".json,application/json"></label>
     <p id="backup-status" role="status"></p>
   </dialog>
+  <dialog id="bookmarks" class="dialog" aria-label="Private bookmarks">
+    <div class="dialog-heading"><h2>My bookmarks</h2><button class="close-btn" data-close="bookmarks" aria-label="Close">×</button></div>
+    <label>Note at this position<textarea id="thought" rows="3" maxlength="800" placeholder="Optional, visible only to you"></textarea></label>
+    <button class="primary" id="add-mark">Save bookmark</button>
+    <p id="mark-info" role="status"></p><div id="mark-list"></div>
+  </dialog>
   <dialog id="sync-dialog" class="dialog sync-dialog">
-    <div class="dialog-heading"><h2>Cloud sync</h2><button class="close-btn" data-close="sync-dialog" aria-label="Close">×</button></div>
+    <div class="dialog-heading"><h2 id="account-title">Welcome</h2><button class="close-btn" data-close="sync-dialog" aria-label="Close">×</button></div>
     <div id="sync-identity" class="sync-identity" hidden></div>
     <p id="sync-description" role="status"></p>
     <p id="sync-setup" hidden>To enable sync, create your Firebase project, add the web configuration to <code>firebase-config.js</code>, enable Google Authentication, and publish the supplied Firestore security rules. Instructions are in SETUP_FIREBASE.md.</p>
+    <p id="notice">Sign in with Google to enter. Your reading position and bookmarks are private to your account. A masked email watermark appears on shared books. Personal reading only.</p>
     <button class="primary full" id="sync-sign-in" hidden>Sign in with Google</button>
     <button class="primary full" id="sync-local-import" hidden>Copy device books to my account</button>
     <button class="quiet-sync" id="sync-retry" hidden>Retry sync</button>

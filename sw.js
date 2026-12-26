@@ -1,7 +1,7 @@
 // Restrict the cache to this Pages project, even on a shared github.io origin.
 const prefix='runa:'+self.registration.scope+':'
-const version=prefix+'afternoon-lore-3'
-const files=['archive.css','assets/fonts/manrope-latin-500-normal.woff2','assets/fonts/parisienne-latin-400-normal.woff2','assets/fonts/cormorant-garamond-latin-500-normal.woff2','assets/fonts/cormorant-garamond-latin-500-italic.woff2','./','index.html','app.js','style.css','cloud-sync.js','parsers.js','firebase-config.js','sunlight.js','assets/firebase.js']
+const version=prefix+'common-rose-1'
+const files=['favicon.ico','assets/butterfly.png','archive.css','assets/fonts/manrope-latin-500-normal.woff2','assets/fonts/parisienne-latin-400-normal.woff2','assets/fonts/cormorant-garamond-latin-500-normal.woff2','assets/fonts/cormorant-garamond-latin-500-italic.woff2','./','index.html','app.js','style.css','cloud-sync.js','parsers.js','firebase-config.js','sunlight.js','assets/firebase.js']
 const urls=files.map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(version).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())

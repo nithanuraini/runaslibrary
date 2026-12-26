@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6A0A1F">
+  <meta name="description" content="Runa’s little library — a personal place for stories, thoughts, and reading.">
+  <title>runa’s library</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app" aria-live="off">
+    <section id="entrance" class="screen entrance" aria-label="Library entrance">
+      <div class="entrance-scene">
+        <div class="wall-light"></div>
+        <div class="doorway">
+          <div class="door-frame">
+            <div class="inside"></div>
+            <button id="door" class="door" aria-label="Open the door to Runa’s library">
+              <span class="door-glass"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="nameplate">runa</span>
+              <span class="door-panels"><i></i><i></i></span>
+              <span class="knob"><i></i></span>
+              <span class="door-bottom"></span>
+            </button>
+            <div class="ivy" id="ivy" aria-hidden="true"></div>
+          </div>
+          <div class="doorstep"></div>
+        </div>
+      </div>
+      <button class="enter-text" id="enter-text">Open the door <span aria-hidden="true">→</span></button>
+    </section>
+
+    <section id="collections" class="screen desk-screen" hidden>
+      <div class="breeze" aria-hidden="true"></div>
+      <header class="desk-header">
+        <button class="quiet-btn" id="back-door" aria-label="Return to entrance">← Door</button>
+        <h1>runa’s library</h1>
+        <button class="quiet-btn" id="add-collection">+ Add book</button>
+      </header>
+      <div class="collection-stage">
+        <div id="collection-loop" class="collection-loop" tabindex="0" aria-label="Scroll through book collections"></div>
+      </div>
+      <footer class="desk-footer">
+        <button id="backup-open" class="quiet-btn">Library backup</button>
+        <span class="scroll-hint">Scroll to explore <span aria-hidden="true">↕</span></span>
+      </footer>
+    </section>
+
+    <section id="shelf" class="screen desk-screen" hidden>
+      <div class="breeze" aria-hidden="true"></div>
+      <header class="desk-header">
+        <button class="quiet-btn" id="back-collections">← Collections</button>
+        <h1 id="collection-title"></h1>
+        <button class="quiet-btn" id="add-shelf">+ Add book</button>
+      </header>
+      <div id="shelf-scroll" class="shelf-scroll">
+        <div id="book-grid" class="book-grid"></div>
+        <div id="empty-shelf" class="empty-shelf" hidden>
+          <div class="empty-book" aria-hidden="true"><i></i><i></i><i></i></div>
+          <p>No books here yet.</p>
+          <button id="empty-add" class="primary">Add your first book</button>
+        </div>
+      </div>
+      <footer class="desk-footer"><button id="shelf-backup" class="quiet-btn">Library backup</button><span id="book-count"></span></footer>
+    </section>
+
+    <section id="reader" class="screen reader" hidden>
+      <header class="reader-header">
+        <div class="reader-actions">
+          <button id="back-shelf" class="text-btn">← Books</button>
+          <button id="manage-book" class="text-btn">Book settings</button>
+        </div>
+        <h1 id="reader-title"></h1>
+        <nav id="chapter-tabs" class="chapter-tabs" aria-label="Chapters" role="tablist"></nav>
+      </header>
+      <div id="reading-scroll" class="reading-scroll" tabindex="0" aria-label="Current chapter">
+        <article id="chapter-content" class="chapter-content" role="tabpanel"></article>
+      </div>
+    </section>
+  </main>
+  <dialog id="book-dialog" class="dialog">
+    <form id="book-form" method="dialog">
+      <div class="dialog-heading"><h2 id="dialog-title">Add a book</h2><button type="button" class="close-btn" data-close="book-dialog" aria-label="Close">×</button></div>
+      <label>Title<input id="book-title" required autocomplete="off" placeholder="Book title"></label>
+      <label>Collection<select id="book-category"></select></label>
+      <label class="file-label">Manuscript <span>(DOCX or PDF)</span><input id="book-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+      <div id="import-status" class="status" role="status">Chapter headings such as Prolog, Chapter 1, Bab 1 and Epilog are detected automatically.</div>
+      <div id="chapter-review" class="chapter-review" hidden></div>
+      <label>Cover image<input id="cover-file" type="file" accept="image/*"></label>
+      <div id="cover-preview" class="cover-preview" hidden></div>
+      <div class="dialog-actions"><button type="button" id="delete-book" class="danger-btn" hidden>Delete book</button><button type="submit" class="primary" id="save-book">Save book</button></div>
+    </form>
+  </dialog>
+  <dialog id="backup-dialog" class="dialog">
+    <div class="dialog-heading"><h2>Library backup</h2><button class="close-btn" data-close="backup-dialog" aria-label="Close">×</button></div>
+    <p>Your books are saved privately in this browser. Export them before clearing site data, or import the backup on another device.</p>
+    <button class="primary full" id="export-library">Export library</button>
+    <label class="file-label">Restore from backup<input id="backup-file" type="file" accept=".json,application/json"></label>
+    <p id="backup-status" role="status"></p>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="transition-cover" class="transition-cover" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -100,6 +100,19 @@ function notify(message){
 }
 function safeLocalGet(key){try{return localStorage.getItem(key)}catch{return null}}
 function safeLocalSet(key,value){try{localStorage.setItem(key,value)}catch{}}
+let nightMode=safeLocalGet("runa:reader-theme")==="night";
+function applyReaderTheme(){
+  $("reader").classList.toggle("night",nightMode);
+  $("night-mode").setAttribute("aria-pressed",String(nightMode));
+  $("theme-label").textContent=nightMode?"Day mode":"Night mode";
+  $("theme-icon").textContent=nightMode?"☀":"☾";
+  $("theme-color").setAttribute("content",currentScreen==="reader"&&nightMode?"#17191e":"#ffffff");
+}
+$("night-mode").onclick=()=>{
+  nightMode=!nightMode;
+  safeLocalSet("runa:reader-theme",nightMode?"night":"day");
+  applyReaderTheme();
+};
 function statePath(view,cat,book){
   if(view==="entrance")return "#door";
   if(view==="collections")return "#collections";
@@ -115,9 +128,10 @@ function show(view,cat=currentCategory,book=null){
   if(view==="reader"&&!book)view="shelf";
   currentScreen=view;currentCategory=cat;
   for(const s of ["entrance","collections","shelf","reader"])$(s).hidden=s!==view;
-  if(view==="entrance"){$("entrance").classList.remove("opening","walking","room-fade");$("door").disabled=false;$("enter-text").disabled=false;}
+  if(view==="entrance"){$("entrance").classList.remove("opening","fading");$("door").disabled=false;$("enter-text").disabled=false;}
   if(view==="collections")renderCollections();
   if(view==="shelf")renderShelf(cat);
+  applyReaderTheme();
   if(view==="reader")renderReader(book);
   document.title=view==="reader"&&book?book.title+" · runa’s library":"runa’s library";
 }
@@ -136,7 +150,7 @@ async function enter(){
   if(transitioning)return;transitioning=true;
   $("door").disabled=true;$("enter-text").disabled=true;$("entrance").classList.add("opening");
   if(!reduced()){
-    await wait(655);$("entrance").classList.add("walking");await wait(1120);await wait(790);
+    await wait(850);$("entrance").classList.add("fading");await wait(480);
   }
   navigate("collections");transitioning=false;
   if(cloudConfigured&&!cloudUser&&!offeredSignIn){offeredSignIn=true;openSyncDialog();}
@@ -197,22 +211,43 @@ function coverElement(b){
 }
 let shelfBase=0,shelfAnchor=0,shelfCenter=0,shelfActive=null,shelfCount=0,shelfAdjusting=false,shelfResizeTimer;
 const spineTones=new Map();
+/* Derive the spine from the actual cover's left edge, preserving its vertical color changes. */
 function getSpineTone(book){
-  const fallback={color:category(book.category).color,text:category(book.category).text};
+  const c=category(book.category),fallback={color:c.color,text:c.text};
   if(!book.cover)return Promise.resolve(fallback);
   const key=book.id+":"+book.updated;
   if(spineTones.has(key))return spineTones.get(key);
   const promise=new Promise(resolve=>{
-    const img=new Image();img.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
       try{
-        const canvas=document.createElement("canvas");canvas.width=20;canvas.height=30;
-        const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,20,30);
-        const pixels=ctx.getImageData(0,0,5,30).data;let r=0,g=0,b=0,count=0;
-        for(let i=0;i<pixels.length;i+=4){if(pixels[i+3]<100)continue;r+=pixels[i];g+=pixels[i+1];b+=pixels[i+2];count++;}
-        if(!count){resolve(fallback);return;}
-        r=Math.round(r/count);g=Math.round(g/count);b=Math.round(b/count);
-        const brightness=(r*299+g*587+b*114)/1000;
-        resolve({color:"rgb("+r+","+g+","+b+")",text:brightness>145?"#33251f":"#f5f2ee"});
+        const canvas=document.createElement("canvas");canvas.width=12;canvas.height=72;
+        const ctx=canvas.getContext("2d",{willReadFrequently:true});
+        // Sample the printed cover immediately along the spine. Stretch the
+        // strip to a small canvas and smooth into twelve vertical color bands.
+        ctx.drawImage(img,0,0,Math.max(1,img.naturalWidth*.14),img.naturalHeight,0,0,12,72);
+        const pixels=ctx.getImageData(0,0,12,72).data;
+        const colors=[];let sum=[0,0,0],total=0;
+        for(let y=0;y<72;y+=6){
+          let rgb=[0,0,0],n=0;
+          for(let row=y;row<y+6;row++)for(let x=0;x<12;x++){
+            const i=(row*12+x)*4,a=pixels[i+3]/255;
+            if(a<.1)continue;
+            for(let ch=0;ch<3;ch++)rgb[ch]+=pixels[i+ch]*a+255*(1-a);
+            n++;
+          }
+          if(n){
+            for(let ch=0;ch<3;ch++){sum[ch]+=rgb[ch];rgb[ch]=Math.round(rgb[ch]/n);}
+            total+=n;
+            colors.push(rgb);
+          }else colors.push(colors.at(-1)||[245,242,238]);
+        }
+        if(!total){resolve(fallback);return;}
+        const avg=sum.map(v=>Math.round(v/total)),brightness=(avg[0]*299+avg[1]*587+avg[2]*114)/1000;
+        const rgbString=v=>"rgb("+v.join(",")+")";
+        const gradient="linear-gradient(180deg,"+colors.map((v,i)=>rgbString(v)+" "+Math.round(i*100/(colors.length-1))+"%").join(",")+")";
+        const light=brightness>148;
+        resolve({color:rgbString(avg),gradient,text:light?"#302c2d":"#fff",label:light?"#ffffffb8":"#161619a6",outline:light?"#ffffff80":"#0008"});
       }catch{resolve(fallback);}
     };img.onerror=()=>resolve(fallback);img.src=book.cover;
   });
@@ -230,7 +265,13 @@ function buildBookCard(book,main){
   const front=el("span","book-face book-front"),cover=coverElement(book);front.append(cover);
   const spine=el("span","book-spine"),label=el("span","spine-title",book.title);spine.append(label);
   const c=category(book.category);card.style.setProperty("--spine-color",c.color);card.style.setProperty("--spine-text",c.text);
-  getSpineTone(book).then(t=>{card.style.setProperty("--spine-color",t.color);card.style.setProperty("--spine-text",t.text);});
+  getSpineTone(book).then(t=>{
+    card.style.setProperty("--spine-color",t.color);
+    card.style.setProperty("--spine-text",t.text);
+    if(t.gradient)card.style.setProperty("--spine-art",t.gradient);
+    if(t.label)card.style.setProperty("--spine-label",t.label);
+    if(t.outline)card.style.setProperty("--spine-outline",t.outline);
+  });
   model.append(front,el("span","book-face book-back"),spine,el("span","book-foreedge"),el("span","book-top"),el("span","book-bottom"));
   card.append(model,el("span","book-name-below",book.title));
   let pointer="mouse";

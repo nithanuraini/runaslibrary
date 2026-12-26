@@ -1,4 +1,4 @@
-# runa’s library — coastal edition
+# runa’s library — sunlit white edition
 
 A personal, responsive reading sanctuary for GitHub Pages. The website has no build step.
 
@@ -7,17 +7,17 @@ A personal, responsive reading sanctuary for GitHub Pages. The website has no bu
 1. Extract this ZIP and upload the **contents** to your existing library repository (or a new one).
 2. Open GitHub **Settings → Pages**, select **Deploy from a branch**, then **main** and **/(root)**.
 3. Visit the GitHub Pages URL once deployment completes.
-4. For private, cross-device synchronization, follow **SETUP_FIREBASE.md**. Before configuration the website remains in local mode. Do not add confidential credentials to GitHub.
+4. For private, cross-device synchronization, follow **SETUP_FIREBASE.md**. Your Firebase web configuration is already included for runaslibrary-a8393. Complete Google sign-in and owner-only security rules in your console; until that is done or when signed out, local mode remains available. Do not add confidential credentials to GitHub.
 
 For a local preview, use `python -m http.server 8000` from this folder and visit http://localhost:8000. Opening index.html directly may prevent JavaScript modules from loading.
 
 ## Explore the library
 
-- Click the realistic rectangular green door to see it swing open and move into the warm coastal reading room. The huge window looks out onto the shore before the view reaches the desk.
+- Click the full-height glass sliding door or its hanging “runa” sign. The two panels slide apart, then fade into the white, sunlit library.
 - Scroll the collection folders vertically; five distinct collections repeat in a loop.
-- Scroll the shelf left/right with the mouse wheel, trackpad, touch swipe, or keyboard arrow keys while the shelf has focus. The resting books display their spines. Hover a spine to swivel its original cover toward you, and click to open. On a touchscreen, tap to reveal the cover, then tap again to open.
+- Scroll the shelf left/right with the mouse wheel, trackpad, touch swipe, or keyboard arrow keys while the shelf has focus. The resting books display their spines, with a gradual fade at the left and right edges of the shelf. Each spine picks up the colors along the left edge of its own uploaded cover. Hover a spine to swivel its original cover toward you, and click to open. On a touchscreen, tap to reveal the cover, then tap again to open.
 - The book opens with a hinged-front-cover animation and turning pages, then the view zooms into the chapter reader. With a single book, a single centered spine is shown instead of duplicating that lone book.
-- Chapters remain separate, each with its own continuous scrolling. Font sizes are Calibri 11 pt and 15 pt for the book title, with sans-serif fallbacks when Calibri is not installed.
+- Chapters remain separate, each with its own continuous scrolling. Font sizes are Calibri 11 pt and 15 pt for the book title, with sans-serif fallbacks when Calibri is not installed. Use Night mode / Day mode in the reader toolbar; the preference is remembered in each browser and does not change the cover, collections, or shelf.
 
 ## Add books
 
@@ -29,6 +29,6 @@ Once signed in and configured, additions and edits are placed in your account's 
 
 **Library backup** exports the current account's library (or your local-device library if signed out) to a JSON backup. Keep this backup private. The app stores local books in IndexedDB; configured cloud mode uses a separate UID-scoped cache and persistent outbox. The project does not upload original DOCX/PDF binaries. Read SETUP_FIREBASE.md for the cloud limits, security rules, and migration instructions.
 
-The two original backgrounds and newly generated door, ivy and coastal-room visuals are included. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use a sampled color from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
+All pages use solid white with subtle CSS sunlight and shadow effects, except when the reader’s night mode is enabled. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use twelve sampled color bands from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
 
 PDF.js is bundled under Apache 2.0; its license is included at assets/pdfjs/LICENSE.

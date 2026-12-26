@@ -1,8 +1,8 @@
 # Turn on private cross-device sync
 
-The GitHub Pages app works immediately in local-device mode. Cloud sync is ready in the code but **cannot connect until you create and configure your own Firebase project**. You do not need a Google password, service account, OAuth client secret, paid server, or Firebase Storage in the website code. Never place a service-account/private key or password in a GitHub repository.
+The GitHub Pages app already contains your Firebase web configuration for project **runaslibrary-a8393**. Cloud sync is wired to this project; finish enabling Google Authentication, creating Firestore, and publishing the owner-only rules before signing in. Local-device mode remains available while signed out. You do not need a Google password, service account, OAuth client secret, paid server, or Firebase Storage in the website code. Never place a service-account/private key or password in a GitHub repository.
 
-## 1. Create a project and register the web app
+## 1. Create a project and register the web app (already completed)
 
 1. Visit https://console.firebase.google.com/ and sign in to your Google account.
 2. Choose **Create a project**, give it a name such as Runa Library, and finish project creation. Analytics is optional.
@@ -23,6 +23,8 @@ The GitHub Pages app works immediately in local-device mode. Cloud sync is ready
 
    Use your actual configuration, not these illustrative values. The web config identifies your project; it is not a private credential. The rules in step 3 protect your unpublished manuscripts.
 
+Your project configuration is already filled in. Skip directly to Step 2; the details above are retained for future reference. No analytics SDK is initialized by the library.
+
 ## 2. Enable Google authentication
 
 1. In Firebase Console, open **Authentication** and get started.
@@ -35,7 +37,7 @@ The GitHub Pages app works immediately in local-device mode. Cloud sync is ready
 1. In Firebase Console, create a **Cloud Firestore** database. Use production/locked mode, not public test mode. Choose a suitable region close to you.
 2. Open the **Rules** tab.
 3. Open the supplied `firestore.rules` file. Replace `YOUR_GOOGLE_EMAIL` with your exact Google account email (keep the quotation marks).
-4. Paste the complete resulting rules into the console and **Publish**.
+4. Paste the complete resulting rules into the console and **Publish**. Enter your private email only in the Firebase rules editor; there is no need to expose your email in your public GitHub repository.
 
 Rules require a verified Google email matching the specified owner, and the signed-in user's UID must match the requested data path. Other accounts cannot read or write any library data using these rules. Do not replace them with a public or test-mode rule. Your web application and front-end assets may be public in GitHub Pages; manuscripts are stored separately in the protected database.
 

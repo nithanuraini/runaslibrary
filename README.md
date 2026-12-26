@@ -1,4 +1,4 @@
-# runa’s library — sunlit white edition
+# runa’s library — sunlit white edition · The Afternoon Archive
 
 A personal, responsive reading sanctuary for GitHub Pages. The website has no build step.
 
@@ -38,3 +38,13 @@ PDF.js is bundled under Apache 2.0; its license is included at assets/pdfjs/LICE
 Open the site once over HTTPS while online and allow the first load to finish. After the service worker installs, revisit the same address in the same browser profile to read cached books offline. Keep the account signed in for its local cache. Google sign-in, initial downloads and publishing changes need a connection. Clearing site data removes offline books and pending changes. Back up first.
 
 The bundled Firebase JS SDK is version 11.10.0 (Apache 2.0). The service worker saves only the application files. Books remain in browser storage. If you change the application files, update the cache version in sw.js before deployment and close older tabs to activate the update.
+
+## The Afternoon Archive
+
+- Tap, click, or swipe the glass to enter. The vertical folders repeat. Use the arrows or scroll to browse them. The horizontal book row ends after the last book.
+- Search finds titles across collections. Continue reading and the gold ribbon identify the last book opened in this browser for the active library.
+- In the reader, use **Aa** for typography, spacing, width, daylight shadows and focus mode. Tap the page, press Escape or use the corner dots to exit focus mode. Use the chapter tabs or the optional Next button when ready.
+- Select text with a mouse or a long press and drag the selection handles. Choose **Highlight · Note** to save the quotation with an optional note. Open Notes to jump to a passage, edit the note or delete it. Inline highlight color requires CSS Custom Highlight support. Notes remain listed even when the browser cannot draw the color.
+- Annotations are part of each saved book. They travel in JSON backups and use the same cloud queue as a manuscript edit. Replacing a manuscript may move text. A saved note retains its quotation even if the original position no longer matches. Export a backup before replacing books.
+- Deploy to the same repository and URL to retain browser storage. Upload all contents, including the new stylesheet, fonts and service worker. After loading the update online, close all library tabs and reopen the site. If the previous edition is still visible, reload once. Keep a backup before updating.
+- Cormorant Garamond, Parisienne and Manrope are bundled with their licenses under assets/fonts. No remote font service is needed.

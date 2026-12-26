@@ -7,6 +7,7 @@
   <meta name="description" content="Runa’s little library — a personal place for stories, thoughts, and reading.">
   <title>runa’s library</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="archive.css">
 </head>
 <body>
   <main id="app" aria-live="off">
@@ -23,22 +24,28 @@
           </button>
         </div>
       </div>
-      <button class="enter-text" id="enter-text">Enter library</button>
+      <span class="invitation" aria-hidden="true">tap or click to enter</span>
     </section>
 
     <section id="collections" class="screen desk-screen" hidden>
       <div class="breeze" aria-hidden="true"></div>
       <header class="desk-header">
         <button class="quiet-btn" id="back-door" aria-label="Return to entrance">← Door</button>
-        <h1>runa’s library</h1>
+        <button class="quiet-btn" id="find">Search</button>
         <button class="quiet-btn" id="add-collection">+ Add book</button>
       </header>
       <div class="collection-stage">
+        <div class="intro">
+          <span class="kicker" id="inventory"></span>
+          <h1>runa’s <i>library.</i></h1>
+          <p>Stories, thoughts, and everything in between.</p>
+          <button id="resume" hidden></button>
+        </div>
         <div id="collection-loop" class="collection-loop" tabindex="0" aria-label="Scroll through book collections"></div>
       </div>
       <footer class="desk-footer">
         <div class="footer-buttons"><button id="sync-open" class="quiet-btn sync-btn">Cloud sync</button><button id="backup-open" class="quiet-btn">Library backup</button></div>
-        <span class="scroll-hint">Scroll to explore <span aria-hidden="true">↕</span></span>
+        <span class="scroll-hint"><button id="prev" aria-label="Previous collection">↑</button><span id="position"></span><button id="next" aria-label="Next collection">↓</button></span>
       </footer>
     </section>
 
@@ -46,10 +53,10 @@
       <div class="breeze" aria-hidden="true"></div>
       <header class="desk-header">
         <button class="quiet-btn" id="back-collections">← Collections</button>
-        <h1 id="collection-title"></h1>
+        <span class="kicker" id="number"></span>
         <button class="quiet-btn" id="add-shelf">+ Add book</button>
       </header>
-      <div id="shelf-scroll" class="shelf-scroll" tabindex="0" aria-label="Bookshelf. Scroll left or right.">
+      <h1 id="collection-title"></h1><div id="shelf-scroll" class="shelf-scroll" tabindex="0" aria-label="Bookshelf. Scroll left or right.">
         <div id="book-grid" class="book-grid"></div>
         <div id="empty-shelf" class="empty-shelf" hidden>
           <div class="empty-book" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -66,18 +73,47 @@
         <div class="reader-actions">
           <button id="back-shelf" class="text-btn">← Books</button>
           <div class="reader-tools">
-            <button id="night-mode" class="text-btn theme-toggle" type="button" aria-pressed="false"><span id="theme-icon" class="theme-icon" aria-hidden="true">☾</span> <span id="theme-label">Night mode</span></button>
-            <button id="manage-book" class="text-btn">Book settings</button>
+            <button class="text-btn" id="notes">Notes</button>
+            <button class="text-btn" id="format" aria-label="Reading preferences">Aa</button>
+            <button id="night-mode" aria-label="Toggle night mode" class="text-btn theme-toggle" type="button" aria-pressed="false"><span id="theme-icon" class="theme-icon" aria-hidden="true">☾</span> <span id="theme-label">Night mode</span></button>
+            <button id="manage-book" class="text-btn" aria-label="Book settings">•••</button>
           </div>
         </div>
         <h1 id="reader-title"></h1>
         <nav id="chapter-tabs" class="chapter-tabs" aria-label="Chapters" role="tablist"></nav>
       </header>
-      <div id="reading-scroll" class="reading-scroll" tabindex="0" aria-label="Current chapter">
+      <button id="leave-quiet" aria-label="Show reading controls">•••</button>
+      <div id="meter" aria-hidden="true"></div><div id="reading-scroll" class="reading-scroll" tabindex="0" aria-label="Current chapter">
         <article id="chapter-content" class="chapter-content" role="tabpanel"></article>
+        <button id="turn" hidden></button>
       </div>
     </section>
   </main>
+  <dialog class="dialog" id="search-dialog" aria-label="Search books">
+    <div class="dialog-heading"><h2>Find a book</h2><button class="close-btn" data-close="search-dialog" aria-label="Close">×</button></div>
+    <input id="query" type="search" autofocus placeholder="Search all titles" aria-label="Book title">
+    <div id="results"></div>
+  </dialog>
+  <dialog class="dialog" id="preferences" aria-label="Reading preferences">
+    <div class="dialog-heading"><h2>Reading</h2><button class="close-btn" data-close="preferences" aria-label="Close">×</button></div>
+    <label>Typeface<select id="type"><option value="original">Calibri</option><option value="serif">Georgia</option><option value="literary">Cormorant Garamond</option></select></label>
+    <label>Text size <output id="size-value"></output><input type="range" id="size" min="10" max="24"></label>
+    <label>Line spacing<select id="spacing"><option value="">Manuscript</option><option>1.4</option><option>1.6</option><option>1.8</option><option>2</option></select></label>
+    <label>Reading width<select id="measure"><option value="740">Classic</option><option value="600">Narrow</option><option value="900">Wide</option></select></label>
+    <label>Daylight shadows<select id="light"><option value="on">Soft</option><option value="off">Off</option></select></label>
+    <button class="primary" id="quiet">Focus mode</button> <button id="reset-format" class="text-btn">Restore defaults</button>
+  </dialog>
+  <button id="annotate" hidden>Highlight · Note</button>
+  <dialog class="dialog" id="notebook" aria-label="Highlights and notes">
+    <div class="dialog-heading"><h2>Highlights &amp; notes</h2><button class="close-btn" data-close="notebook" aria-label="Close">×</button></div>
+    <div id="entries"></div>
+    <form id="note-form" hidden>
+      <blockquote id="passage"></blockquote>
+      <label>Note (optional)<textarea id="memo" rows="4" maxlength="4000"></textarea></label>
+      <div class="dialog-actions"><button type="button" id="erase" class="danger-btn">Delete</button><button class="primary">Save highlight</button></div>
+    </form>
+    <p id="note-status" role="status"></p>
+  </dialog>
   <dialog id="book-dialog" class="dialog">
     <form id="book-form" method="dialog">
       <div class="dialog-heading"><h2 id="dialog-title">Add a book</h2><button type="button" class="close-btn" data-close="book-dialog" aria-label="Close">×</button></div>

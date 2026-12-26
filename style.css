@@ -12,8 +12,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-vis
 @keyframes appear{from{opacity:0}to{opacity:1}}
 /* Glass entrance — a white architectural space, with sunlight and transparent panes. */
 .entrance{background:#fff;align-items:center;justify-content:center;isolation:isolate}
-.entrance-scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:clamp(12px,4vmin,40px);padding-bottom:clamp(46px,10dvh,100px);opacity:1;transition:opacity .48s ease;z-index:1}
-.glass-portal{position:relative;width:min(89vw,880px,121dvh);height:min(75dvh,670px);border:clamp(5px,1vmin,9px) solid #9c9690;border-top-color:#b0aba5;border-left-color:#aaa59e;border-right-color:#88837d;border-bottom-color:#a8a39a;border-radius:1px;background:transparent;box-shadow:0 0 0 1px #68656030,0 0 0 3px #f7f7f6,0 22px 42px -23px #504b3d44,inset 0 0 16px #c3bfb11a;isolation:isolate}
 .glass-portal:before{content:"";position:absolute;z-index:3;left:-2px;right:-2px;top:-4px;height:5px;background:linear-gradient(180deg,#f7f7f6,#aaa69f 56%,#817d76);box-shadow:0 1px 2px #544b3d25;pointer-events:none}
 .glass-portal:after{content:"";position:absolute;z-index:3;bottom:-3px;left:-2px;right:-2px;height:5px;background:linear-gradient(180deg,#6d6b6544 0 18%,#d4d1c9 19% 39%,#faf9f6 40% 62%,#a29e95 63% 78%,#e4e1da 79%);pointer-events:none}
 .door{position:absolute;inset:0;width:100%;height:100%;display:block;background:transparent;border:0;padding:0;overflow:hidden;cursor:pointer;appearance:none}
@@ -36,14 +34,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-vis
 .enter-text{position:absolute;bottom:max(2.3dvh,10px);left:50%;transform:translateX(-50%);background:transparent;border:0;color:var(--steel);font-size:14px;white-space:nowrap;padding:10px 15px;transition:opacity .25s;z-index:2}
 .enter-text:hover{color:var(--maroon)}.enter-text span{margin-left:6px}
 .entrance.opening .enter-text{opacity:0;pointer-events:none}
-@media(max-width:600px) and (orientation:portrait){.glass-portal{width:88vw;height:min(73dvh,660px)}.hanging-sign{left:48%;top:27%;width:clamp(80px,74%,150px)}}
-@media(max-height:480px) and (orientation:landscape){.glass-portal{width:min(83vw,141dvh);height:74dvh}.entrance-scene{padding-bottom:41px}.enter-text{bottom:0;padding:7px;font-size:12px}.sign-plate{font-size:clamp(17px,4.5vmin,28px);padding:7px 5px}.hanging-sign{top:25%}}
 /* Desk */
  .desk-screen{background:#fff;color:var(--maroon);isolation:isolate}
-.breeze{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1;background:linear-gradient(125deg,transparent 8%,#ecd4a81d 8.5%,#f2d8a935 23%,transparent 24%,transparent 29%,#e5cfab31 29.5%,#fff5d82b 44%,transparent 45%,transparent 50%,#edd4a11c 51% 57%,transparent 58%),radial-gradient(ellipse at 0% 0%,#f6eed845,transparent 60%);background-size:130% 120%,100% 100%;animation:sunlight 24s ease-in-out infinite alternate}
-.breeze:before{content:"";position:absolute;inset:-12%;background:linear-gradient(126deg,transparent 13%,#7d787011 13.5% 14.5%,transparent 15% 33%,#8c7c5f10 33.5% 34.5%,transparent 35%);filter:blur(6px);transform-origin:0 0;animation:shade 12s ease-in-out infinite alternate}
-@keyframes sunlight{from{background-position:0% 0%,0 0}to{background-position:15% 10%,0 0}}
-@keyframes shade{to{transform:rotate(2deg) translate(1%,1%);opacity:.6}}
 .desk-header,.desk-footer{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px clamp(12px,3vw,42px);background:transparent;flex:none}
 .desk-header h1{font-family:var(--serif);font-weight:400;text-align:center;color:var(--maroon);letter-spacing:.025em;font-size:clamp(22px,3.7vw,36px);margin:0}
 .desk-header>button:last-child{justify-self:end}
@@ -81,11 +73,9 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-vis
 .empty-book{display:flex;align-items:end;justify-content:center;height:85px}.empty-book i{width:38px;height:78px;border-radius:3px 6px 6px 3px;background:#d9dde2b0;border:1px solid #fff6;box-shadow:3px 3px 0 #c2ad9b70;transform:rotate(-10deg)}.empty-book i:nth-child(2){height:85px;background:#8b2c3ce6;transform:rotate(3deg)}.empty-book i:nth-child(3){height:72px;background:#6c7a89;transform:rotate(12deg)}
 /* Reader */
 .reader{background:#fff;color:#52606d;font-family:var(--sans);font-size:11pt;isolation:isolate;color-scheme:light}
-.reader:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(125deg,transparent 5%,#ecd4a815 5.5% 20%,transparent 21% 28%,#e5cfab1a 29% 43%,transparent 44%)}
 .reader-tools{display:flex;align-items:center;justify-content:flex-end;gap:clamp(6px,2vw,18px)}
 .theme-toggle{white-space:nowrap}.theme-icon{display:inline-block;font-size:17pt;line-height:.8;vertical-align:-2px;margin-right:2px}
 .reader.night{background:#17191e;color:#d9dde2;color-scheme:dark}
-.reader.night:before{display:none}
 .reader.night .reader-header h1{color:#eab4c1}
 .reader.night .text-btn,.reader.night .chapter-heading{color:#eab4c1}
 .reader.night .chapter-content,.reader.night .chapter-tabs button:not([aria-selected=true]),.reader.night .chapter-empty{color:#d9dde2}
@@ -251,3 +241,35 @@ body:has(.reader.night:not([hidden])) .dialog label{color:#eab4c1}
 body:has(.reader.night:not([hidden])) .dialog :is(p,.status,label span,.chapter-review){color:#d9dde2}
 body:has(.reader.night:not([hidden])) .dialog :is(input,select,textarea){background:#17191e;color:#d9dde2;border-color:#61636a}
 body:has(.reader.night:not([hidden])) .dialog :is(.danger-btn,.chapter-review button){color:#eab4c1}
+
+/* The viewport itself is the doorway. */
+.entrance-scene,.glass-portal{position:absolute;inset:0;transition:opacity .48s ease}
+.glass-portal:before,.glass-portal:after{left:0;right:0;height:clamp(6px,1.1vmin,12px)}
+.glass-portal:before{top:0}
+.glass-portal:after{bottom:0}
+.door:focus-visible{outline-offset:-8px}
+.glass-panel{
+ border:clamp(3px,.56vmin,7px) solid #a6a49f;
+ background:linear-gradient(120deg,#d6e3e653,transparent 27%,#ffffff70 28%,#fff1 35%,transparent 36% 62%,#fff5 63%,#fff0 72%,#beced541);
+ box-shadow:inset 0 0 0 1px white,inset 0 0 18px #72848a38;
+}
+.glass-right{background-position:center;background-size:145% 100%}
+.glass-panel:before{content:"";position:absolute;top:0;bottom:0;width:clamp(4px,.8vmin,9px);background:linear-gradient(90deg,#696968,#c7c6c2 18%,#fff 40%,#a4a29e 78%,#64635e);box-shadow:3px 0 6px #554d4126}
+.glass-left:before{right:-3px}.glass-right:before{left:-3px}
+.door-handle{height:24%;top:45%;width:clamp(9px,1.6vmin,17px);background:linear-gradient(90deg,#686966,#cccac3 23%,#fff 41%,#aba9a3 76%,#76756e);box-shadow:5px 8px 7px #50472d42;border-radius:4px}
+.door-handle:before,.door-handle:after{content:"";position:absolute;left:-24%;width:148%;aspect-ratio:1;background:radial-gradient(circle at 32% 27%,white,#b4b2a9 46%,#6a6860 75%);border-radius:50%;z-index:-1}
+.door-handle:before{top:4%}.door-handle:after{bottom:4%}
+.hanging-sign{top:31%;left:clamp(30%,17vmin,49%);width:min(72%,29vmin,270px);transform-origin:50% -8vh;rotate:-2deg}
+.sign-cord{height:8dvh;width:68%}
+.sign-cord:after{height:10px;width:10px;left:calc(50% - 5px);background:radial-gradient(circle at 30% 30%,#fff,#817d75 60%);box-shadow:2px 3px 4px #40260647}
+.sign-plate,.door:hover .sign-plate{background:linear-gradient(145deg,#8b2c3c,#600b20);border:1px solid #541424;box-shadow:0 3px 0 #480819,4px 12px 15px #40262235,inset 0 0 0 4px #731129,inset 0 0 0 5px #e1c5a1;color:#fff8e9;font:italic 400 clamp(26px,6vmin,61px)/1.12 Georgia,serif;letter-spacing:.035em;padding:1.9vmin 0 2.6vmin;border-radius:5px}
+.opening .hanging-sign{animation:swing .85s ease-in-out}
+@keyframes swing{35%{rotate:10deg}80%{rotate:-6deg}}
+.enter-text{bottom:max(8%,env(safe-area-inset-bottom));background:#fffc;border:1px solid #d5d1cb;border-radius:30px;color:var(--maroon);font:16px Georgia,serif;letter-spacing:.045em;padding:13px 25px;box-shadow:0 3px 13px #43342212}
+@media(max-aspect-ratio:1/1){.hanging-sign{left:48%;width:71%;top:32%}.glass-left .door-handle{right:8%}.glass-right .door-handle{left:8%}}
+@media(max-height:480px){.hanging-sign{top:24%;left:41%}.enter-text{bottom:5%}}
+.breeze{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1;background:radial-gradient(ellipse at 27% 20%,#fff6db99,transparent 71%);opacity:.57}
+.entrance .breeze{opacity:1}
+.breeze canvas{position:absolute;inset:-4%;width:108%;height:108%;filter:blur(clamp(4px,1.05vmin,16px))}
+.reader .breeze{opacity:.35;mask-image:linear-gradient(90deg,#000,transparent 25% 75%,#000)}
+.reader.night .breeze{display:none}

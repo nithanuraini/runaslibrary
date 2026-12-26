@@ -2,7 +2,6 @@
 // Firestore stores UTF-8 payload chunks, each safely below its 1 MiB document limit.
 import {firebaseConfig} from "./firebase-config.js";
 export const cloudConfigured=!!(firebaseConfig&&firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseConfig.authDomain&&firebaseConfig.appId);
-const SDK="https://www.gstatic.com/firebasejs/13.5.1/";
 const CHUNK_BYTES=350_000, MAX_BYTES=35*1024*1024;
 const encoder=new TextEncoder(),decoder=new TextDecoder("utf-8",{fatal:true});
 function encode64(bytes){
@@ -37,7 +36,8 @@ function newerOrEqual(a,b){
 export async function createCloud(options={}){
   const config=options.config||firebaseConfig;
   if(!config?.apiKey||!config.projectId||!config.authDomain||!config.appId)return null;
-  const [appSDK,authSDK,fs]=options.modules||await Promise.all([import(SDK+"firebase-app.js"),import(SDK+"firebase-auth.js"),import(SDK+"firebase-firestore.js")]);
+  const sdk=options.modules?null:await import("./assets/firebase.js");
+  const [appSDK,authSDK,fs]=options.modules||[sdk,sdk,sdk];
   const app=appSDK.initializeApp(config),auth=authSDK.getAuth(app),db=fs.getFirestore(app);
   try{await authSDK.setPersistence(auth,authSDK.browserLocalPersistence);}catch{/* Some private browsers only support session persistence. */}
   const scopeFor=user=>config.projectId+":"+user.uid;

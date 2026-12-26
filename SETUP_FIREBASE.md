@@ -72,6 +72,6 @@ Google sign-in persists on a browser if the browser supports it. Sign out on a s
 - If login says *unauthorized domain*, add the GitHub Pages hostname in Firebase Authentication's authorized domains.
 - If you see *popup blocked*, allow sign-in popups for your site or open it in a regular browser instead of an embedded webview.
 - If sync fails temporarily, open **Cloud sync → Retry sync**. Pending changes remain cached in that browser. Export a backup before clearing site data.
-- Only the web SDK from Firebase's official CDN is loaded, when configured. Internet access is required the first time it loads.
+- The Firebase web SDK is bundled locally. The first sign-in and remote synchronization require internet access.
 
 Official references: https://firebase.google.com/docs/web/setup , https://firebase.google.com/docs/auth/web/google-signin , https://firebase.google.com/docs/auth/faq-and-troubleshooting , https://firebase.google.com/docs/firestore/security/rules-conditions , https://firebase.google.com/docs/firestore/quotas

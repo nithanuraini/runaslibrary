@@ -13,7 +13,7 @@ For a local preview, use `python -m http.server 8000` from this folder and visit
 
 ## Explore the library
 
-- Click the full-height glass sliding door or its hanging “runa” sign. The two panels slide apart, then fade into the white, sunlit library.
+- Click the edge-to-edge glass sliding door or its hanging “runa” sign. The two panels slide apart, then fade into the white, sunlit library.
 - Scroll the collection folders vertically; five distinct collections repeat in a loop.
 - Scroll the shelf left/right with the mouse wheel, trackpad, touch swipe, or keyboard arrow keys while the shelf has focus. The resting books display their spines, with a gradual fade at the left and right edges of the shelf. Each spine picks up the colors along the left edge of its own uploaded cover. Hover a spine to swivel its original cover toward you, and click to open. On a touchscreen, tap to reveal the cover, then tap again to open.
 - The book opens with a hinged-front-cover animation and turning pages, then the view zooms into the chapter reader. With a single book, a single centered spine is shown instead of duplicating that lone book.
@@ -29,6 +29,12 @@ Once signed in and configured, additions and edits are placed in your account's 
 
 **Library backup** exports the current account's library (or your local-device library if signed out) to a JSON backup. Keep this backup private. The app stores local books in IndexedDB; configured cloud mode uses a separate UID-scoped cache and persistent outbox. The project does not upload original DOCX/PDF binaries. Read SETUP_FIREBASE.md for the cloud limits, security rules, and migration instructions.
 
-All pages use solid white with subtle CSS sunlight and shadow effects, except when the reader’s night mode is enabled. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use twelve sampled color bands from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
+All pages use solid white with soft, animated patches of light and leaf shadows, except when the reader’s night mode is enabled. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use twelve sampled color bands from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
 
 PDF.js is bundled under Apache 2.0; its license is included at assets/pdfjs/LICENSE.
+
+## Offline reading
+
+Open the site once over HTTPS while online and allow the first load to finish. After the service worker installs, revisit the same address in the same browser profile to read cached books offline. Keep the account signed in for its local cache. Google sign-in, initial downloads and publishing changes need a connection. Clearing site data removes offline books and pending changes. Back up first.
+
+The bundled Firebase JS SDK is version 11.10.0 (Apache 2.0). The service worker saves only the application files. Books remain in browser storage. If you change the application files, update the cache version in sw.js before deployment and close older tabs to activate the update.

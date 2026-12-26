@@ -16,7 +16,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduced()?0:ms));
 let db,books=[],currentScreen="entrance",currentCategory="stories",currentBook=null,currentChapter=0;
 let coverToken=0;
 let editingId=null,importedParagraphs=null,importedChapters=null,coverData="",reviewArea=null,originalReview="",isParsing=false,parseToken=0,toastTimer,transitioning=false;
-let cloud=null,cloudUser=null,activeScope=null,authGeneration=0,offeredSignIn=false,cloudReady=false;
+let cloud=null,cloudUser=null,activeScope=null,authGeneration=0,cloudReady=false;
 let unwatchBooks=null,unwatchProgress=null,unwatchAuth=null,flushTimer=null,flushing=false,reconcileChain=Promise.resolve(),syncStatus=cloudConfigured?"Connecting to Firebase…":"Cloud sync has not been configured.",localBookCount=0;
 const dbReady=new Promise((resolve,reject)=>{
   const request=indexedDB.open("runa-library-v2",2);
@@ -150,10 +150,9 @@ async function enter(){
   if(transitioning)return;transitioning=true;
   $("door").disabled=true;$("enter-text").disabled=true;$("entrance").classList.add("opening");
   if(!reduced()){
-    await wait(850);$("entrance").classList.add("fading");await wait(480);
+    await wait(600);$("entrance").classList.add("fading");await wait(480);
   }
   navigate("collections");transitioning=false;
-  if(cloudConfigured&&!cloudUser&&!offeredSignIn){offeredSignIn=true;openSyncDialog();}
 }
 $("door").addEventListener("click",enter);$("enter-text").addEventListener("click",enter);
 $("back-door").onclick=()=>navigate("entrance");
@@ -699,7 +698,7 @@ async function authChanged(user){
   if(oldScope!==activeScope&&$("book-dialog").open)$("book-dialog").close();
   await loadBooks();if(generation!==authGeneration)return;
   if(oldScope!==activeScope&&currentScreen==="reader"&&oldScope!==null)navigate("collections",currentCategory,null,true);
-  else if(currentScreen==="entrance")afterAuthRoute();
+  else if(currentScreen==="entrance"&&!transitioning)afterAuthRoute();
   else if(location.hash.startsWith("#read/")&&activeScope&&!books.some(b=>b.id===currentBook?.id))afterAuthRoute();
   else refreshVisibleLibrary();
   if(!user){setSyncStatus("Sign in with Google to open your synced library. Local device books remain available.");return;}
@@ -741,3 +740,5 @@ try{
   if(cloudConfigured){initCloud();}
   else{restoreRoute();updateSyncUI();}
 }catch(err){show("entrance");notify("Browser storage is unavailable. Books cannot be saved in this session.");}
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>notify("Offline reload is unavailable in this browser."));

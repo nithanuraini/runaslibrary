@@ -13,10 +13,10 @@ For a local preview, use `python -m http.server 8000` from this folder and visit
 
 ## Explore the library
 
-- Click the edge-to-edge glass sliding door or its hanging “runa” sign. The two panels slide apart, then fade into the white, sunlit library.
+- Click the edge-to-edge glass sliding door or its hanging “welcome to runa's world” sign. The two panels slide apart, then fade into the white, sunlit library.
 - Scroll the collection folders vertically; five distinct collections repeat in a loop.
 - Scroll the shelf left/right with the mouse wheel, trackpad, touch swipe, or keyboard arrow keys while the shelf has focus. The resting books display their spines, with a gradual fade at the left and right edges of the shelf. Each spine picks up the colors along the left edge of its own uploaded cover. Hover a spine to swivel its original cover toward you, and click to open. On a touchscreen, tap to reveal the cover, then tap again to open.
-- The book opens with a hinged-front-cover animation and turning pages, then the view zooms into the chapter reader. With a single book, a single centered spine is shown instead of duplicating that lone book.
+- The book opens with a hinged-front-cover animation and turning pages, then the view zooms into the chapter reader. Each book appears once. Short rows are centered and long rows stop at the first and last books.
 - Chapters remain separate, each with its own continuous scrolling. Font sizes are Calibri 11 pt and 15 pt for the book title, with sans-serif fallbacks when Calibri is not installed. Use Night mode / Day mode in the reader toolbar; the preference is remembered in each browser and does not change the cover, collections, or shelf.
 
 ## Add books
@@ -29,7 +29,7 @@ Once signed in and configured, additions and edits are placed in your account's 
 
 **Library backup** exports the current account's library (or your local-device library if signed out) to a JSON backup. Keep this backup private. The app stores local books in IndexedDB; configured cloud mode uses a separate UID-scoped cache and persistent outbox. The project does not upload original DOCX/PDF binaries. Read SETUP_FIREBASE.md for the cloud limits, security rules, and migration instructions.
 
-All pages use solid white with soft, animated patches of light and leaf shadows, except when the reader’s night mode is enabled. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use twelve sampled color bands from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
+All pages use solid white with soft, animated patches of light and coconut palm shadows, except when the reader’s night mode is enabled. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use twelve sampled color bands from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
 
 PDF.js is bundled under Apache 2.0; its license is included at assets/pdfjs/LICENSE.
 

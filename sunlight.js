@@ -1,54 +1,59 @@
-// Project translucent, independently moving clusters of shade onto the white surface.
-const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d')
+// Coconut fronds projected onto glass. Each tapered leaflet bends with its midrib.
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
 const still=matchMedia('(prefers-reduced-motion: reduce)')
-let seed=537, frame, last=-100, clusters=[]
-function random(){seed=seed*16807%2147483647;return seed/2147483647}
+let frame,last=-100
 function resize(){
-  const scale=Math.min(1,840/Math.max(innerWidth,innerHeight))
-  const w=canvas.width=Math.ceil(innerWidth*scale),h=canvas.height=Math.ceil(innerHeight*scale)
-  const unit=Math.sqrt(w*h)
-  seed=537
-  clusters=[]
-  // Trails of shade fall inward from off-screen branches.
-  for(const [x,y,dx,dy,count] of [
-    [-.09,.63,.57,-.68,12],[-.06,.32,.39,-.4,10],[.19,-.04,.59,.15,11],
-    [1.08,.1,-.26,.51,10],[1.05,.49,-.47,.6,12],[1.1,.69,-.25,.46,8],
-    [-.04,.98,.39,-.29,7],[-.09,.47,.25,.46,7]
-  ]){
-    const phase=random()*6
-    for(let i=0;i<count;i++){
-      const f=i/count,a=Math.atan2(dy*h,dx*w)+(random()-.5)*2.5
-      const tile=document.createElement('canvas'),g=tile.getContext('2d')
-      tile.width=tile.height=200
-      g.translate(100,100);g.rotate(a)
-      g.fillStyle='#4d514b'
-      for(let j=0;j<18;j++){
-        const u=random()*132-66,v=(random()-.5)*108
-        g.globalAlpha=.35+.6*random()
-        g.beginPath()
-        g.ellipse(u,v,12+random()*21,5+random()*10,v*.016+random()-.5,0,Math.PI*2)
-        g.fill()
-      }
-      clusters.push({tile,x:(x+dx*f+.14*(random()-.5))*w,y:(y+dy*f+.16*(random()-.5))*h,
-        size:unit*(.19+random()*.21),phase:phase+f*2,offset:random()*6,alpha:.12+.15*random()})
+  const scale=Math.min(1,920/Math.max(innerWidth,innerHeight))
+  canvas.width=Math.ceil(innerWidth*scale)
+  canvas.height=Math.ceil(innerHeight*scale)
+  refresh()
+}
+function frond(t,x,y,length,angle,curve,phase,opacity,mirror=1){
+  const sway=Math.sin(t*.8+phase)
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(mirror,1)
+  ctx.rotate(angle+.034*sway)
+  ctx.scale(length,length)
+  ctx.fillStyle='#484d46'
+  ctx.globalAlpha=opacity
+  const arc=curve+.028*Math.sin(t*.94+phase)
+  ctx.beginPath()
+  ctx.moveTo(0,-.012)
+  ctx.quadraticCurveTo(.52,-.005,1,arc)
+  ctx.quadraticCurveTo(.52,.009,0,.012)
+  ctx.fill()
+  for(const side of [-1,1]){
+    for(let i=0;i<33;i++){
+      const n=i*17.51+side*5+phase
+      const u=.015+i*.029+side*.004+.004*Math.sin(n)
+      const a=arc*u*u
+      const size=Math.pow(1-u,.51)*(.29+.045*Math.sin(n*3))
+      const wind=.033*Math.sin(1.4*t+phase+5*u)+.012*Math.sin(t*2+n)
+      const dx=size*(.38+.83*u+.12*Math.sin(n)+wind)
+      const dy=size*(side*(.81-.22*u)+.29+wind)+dx*2*arc*u
+      const bend=size*(.22+.07*Math.cos(n)+wind)
+      const width=.019*(1-.5*u)*(1+.3*Math.sin(n))
+      ctx.beginPath()
+      ctx.moveTo(u,a)
+      ctx.quadraticCurveTo(u+dx*.56+width,a+dy*.5-bend,u+dx,a+dy)
+      ctx.quadraticCurveTo(u+dx*.56-width,a+dy*.5-bend,u,a)
+      ctx.fill()
     }
   }
-  refresh()
+  ctx.restore()
 }
 function paint(now){
   if(now-last>=40||still.matches){
     last=now
-    const t=now*.001
-    ctx.clearRect(0,0,canvas.width,canvas.height)
-    for(const c of clusters){
-      const wave=Math.sin(t*.95+c.phase),rustle=Math.sin(1.63*t+c.offset)
-      ctx.save()
-      ctx.translate(c.x+c.size*(.064*wave+.024*rustle),c.y+c.size*.047*Math.cos(t*1.12+c.phase))
-      ctx.rotate(.14*wave+.09*rustle)
-      ctx.globalAlpha=c.alpha*(.89+.11*rustle)
-      ctx.drawImage(c.tile,-c.size/2,-c.size/2,c.size,c.size)
-      ctx.restore()
-    }
+    const t=now*.001,w=canvas.width,h=canvas.height,s=Math.sqrt(w*h)
+    ctx.clearRect(0,0,w,h)
+    frond(t,-.13*w,.09*h,.92*s,-.22,.31,1,.22)
+    frond(t,-.05*w,-.08*h,.87*s,.69,.52,4,.21)
+    frond(t,1.1*w,-.08*h,.74*s,.44,.45,2,.14,-1)
+    frond(t,1.13*w,.68*h,.87*s,-.15,.47,5,.20,-1)
+    frond(t,1.02*w,.59*h,.76*s,.86,.36,3,.13,-1)
+    frond(t,-.17*w,.85*h,.59*s,-.44,.55,0,.13)
   }
   if(!still.matches)frame=requestAnimationFrame(paint)
 }

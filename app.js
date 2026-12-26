@@ -208,7 +208,7 @@ function coverElement(b){
   }else{const fallback=el("span","fallback-cover",b.title);fallback.append(el("small","","runa"));cover.append(fallback);}
   return cover;
 }
-let shelfBase=0,shelfAnchor=0,shelfCenter=0,shelfActive=null,shelfCount=0,shelfAdjusting=false,shelfResizeTimer;
+let shelfActive=null,shelfCount=0;
 const spineTones=new Map();
 /* Derive the spine from the actual cover's left edge, preserving its vertical color changes. */
 function getSpineTone(book){
@@ -255,11 +255,24 @@ function getSpineTone(book){
 function revealCard(card){
   if(shelfActive===card)return;
   if(shelfActive)shelfActive.classList.remove("revealed");
-  shelfActive=card;if(card)card.classList.add("revealed");
+  shelfActive=card;
+  if(!card)return;
+  card.classList.add("revealed");
+  // Keep the full jacket visible while the spine expands near either end.
+  const shelf=$("shelf-scroll"),start=performance.now();
+  function fit(now){
+    if(shelfActive!==card||currentScreen!=="shelf"||transitioning)return;
+    const rect=card.getBoundingClientRect(),bounds=shelf.getBoundingClientRect();
+    const margin=Math.max(0,Math.min(bounds.width*.10,(bounds.width-rect.width)/2));
+    if(rect.right>bounds.right-margin)shelf.scrollLeft+=rect.right-bounds.right+margin;
+    else if(rect.left<bounds.left+margin)shelf.scrollLeft+=rect.left-bounds.left-margin;
+    if(now-start<430&&!reduced())requestAnimationFrame(fit);
+  }
+  requestAnimationFrame(fit);
 }
-function buildBookCard(book,main){
+function buildBookCard(book){
   const card=el("button","book-card");card.type="button";card.setAttribute("aria-label","Read "+book.title);
-  if(!main)card.tabIndex=-1;
+
   const model=el("span","book-model");
   const front=el("span","book-face book-front"),cover=coverElement(book);front.append(cover);
   const spine=el("span","book-spine"),label=el("span","spine-title",book.title);spine.append(label);
@@ -289,53 +302,31 @@ function buildBookCard(book,main){
 function renderShelf(cat){
   const c=category(cat),list=bookByCategory(c.id);$("collection-title").textContent=c.name;
   const shelf=$("shelf-scroll"),grid=$("book-grid");revealCard(null);grid.replaceChildren();$("empty-shelf").hidden=!!list.length;
-  shelf.classList.toggle("is-empty",!list.length);grid.classList.toggle("single-book",list.length===1);
-  shelfCount=list.length;shelfBase=0;shelfAnchor=0;shelfAdjusting=true;
+  shelf.classList.toggle("is-empty",!list.length);
+  shelfCount=list.length;
   const touch=matchMedia("(hover:none)").matches;
   $("book-count").textContent=list.length+" "+(list.length===1?"book":"books")+(list.length?(touch?" · Tap to reveal, tap again to read":" · Hover to reveal, click to read"):"");
-  if(!list.length){shelfAdjusting=false;return;}
-  const makeCycle=main=>{const cycle=el("div","shelf-cycle");if(!main)cycle.setAttribute("aria-hidden","true");list.forEach(book=>cycle.append(buildBookCard(book,main)));return cycle;};
-  grid.append(makeCycle(true));shelf.scrollLeft=0;
-  requestAnimationFrame(()=>{
-    if(currentScreen!=="shelf"||currentCategory!==cat)return;
-    if(list.length===1){shelfAdjusting=false;return;}
-    shelfBase=grid.firstElementChild.getBoundingClientRect().width;
-    const half=Math.max(2,Math.ceil(shelf.clientWidth/Math.max(1,shelfBase))+2);
-    shelfCenter=half;
-    const actual=grid.firstElementChild;grid.replaceChildren();
-    for(let i=0;i<half*2+1;i++)grid.append(i===half?actual:makeCycle(false));
-    requestAnimationFrame(()=>{
-      shelfAnchor=grid.children[half].getBoundingClientRect().left-shelf.getBoundingClientRect().left+shelf.scrollLeft;
-      shelf.scrollLeft=shelfAnchor;shelfAdjusting=false;
-    });
-  });
+  for(const book of list)grid.append(buildBookCard(book));
+  shelf.scrollLeft=0;
 }
-function normalizeShelf(){
-  if(currentScreen!=="shelf"||shelfAdjusting||shelfCount<2||!shelfBase||shelfActive)return;
-  const shelf=$("shelf-scroll"),x=shelf.scrollLeft;
-  const delta=x-shelfAnchor;
-  if(Math.abs(delta)>shelfBase*.55){
-    shelfAdjusting=true;shelf.scrollLeft=x-Math.round(delta/shelfBase)*shelfBase;
-    requestAnimationFrame(()=>{shelfAdjusting=false;});
-  }
-}
+
 const shelfScroll=$("shelf-scroll");
-shelfScroll.addEventListener("scroll",normalizeShelf,{passive:true});
+
 shelfScroll.addEventListener("wheel",e=>{
   if(shelfCount<2||e.ctrlKey)return;e.preventDefault();revealCard(null);
-  // The mouse wheel, trackpad and sideways wheel all move through the same circular sequence.
+
   const delta=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;
   shelfScroll.scrollLeft+=delta*(e.deltaMode===1?17:e.deltaMode===2?shelfScroll.clientWidth:1);
-  normalizeShelf();
+
 },{passive:false});
 let touchStart=0;
 shelfScroll.addEventListener("touchstart",e=>{touchStart=e.touches[0]?.clientX||0;},{passive:true});
 shelfScroll.addEventListener("touchmove",e=>{if(Math.abs((e.touches[0]?.clientX||0)-touchStart)>8)revealCard(null);},{passive:true});
 shelfScroll.addEventListener("keydown",e=>{
   if(!["ArrowLeft","ArrowRight"].includes(e.key)||e.target!==shelfScroll)return;
-  e.preventDefault();revealCard(null);shelfScroll.scrollLeft+=(e.key==="ArrowLeft"?-1:1)*Math.max(70,shelfBase/Math.max(1,shelfCount));normalizeShelf();
+  e.preventDefault();revealCard(null);shelfScroll.scrollLeft+=(e.key==="ArrowLeft"?-1:1)*80;
 });
-window.addEventListener("resize",()=>{clearTimeout(shelfResizeTimer);shelfResizeTimer=setTimeout(()=>{if(currentScreen==="shelf"&&!transitioning)renderShelf(currentCategory);},170);});
+
 async function openBook(book,front){
   if(transitioning)return;transitioning=true;
   if(reduced()){navigate("reader",book.category,book);transitioning=false;return;}

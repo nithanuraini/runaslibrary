@@ -1,6 +1,6 @@
 // Restrict the cache to this Pages project, even on a shared github.io origin.
 const prefix='runa:'+self.registration.scope+':'
-const version=prefix+'canopy-1'
+const version=prefix+'coconut-2'
 const files=['./','index.html','app.js','style.css','cloud-sync.js','parsers.js','firebase-config.js','sunlight.js','assets/firebase.js']
 const urls=files.map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil(

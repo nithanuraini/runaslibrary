@@ -19,9 +19,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-vis
 .glass-panel{position:absolute;top:0;bottom:0;width:50%;border:clamp(3px,.65vmin,6px) solid #a6a39c;background:linear-gradient(113deg,transparent 0 22%,#ffffffc2 23% 25%,#e8eaec36 26% 31%,transparent 32% 43%,#ffffff92 44% 47%,transparent 48% 64%,#e4eceb30 65% 69%,transparent 70%),linear-gradient(140deg,#e4eeec33,#ffffff12 45%,#d6e1e354 100%);box-shadow:inset 0 0 0 1px #eef1ef,inset 0 0 12px #a6b5b640,0 0 1px #44453f40;transition:transform .85s cubic-bezier(.4,.04,.17,1);will-change:transform}
 .glass-left{left:0;border-right-color:#85847d}
 .glass-right{right:0;border-left-color:#85847d}
-.door-handle{position:absolute;top:53%;height:clamp(46px,19%,116px);width:clamp(7px,1.6vmin,12px);background:linear-gradient(90deg,#77746b,#b8b1a2 22%,#e7e0d0 45%,#a5a092 72%,#78756d);box-shadow:2px 3px 5px #4e51473d;border:1px solid #77736b;border-radius:5px}
-.glass-left .door-handle{right:clamp(9px,4%,26px)}
-.glass-right .door-handle{left:clamp(9px,4%,26px)}
 .hanging-sign{position:absolute;top:24%;left:37%;transform:translateX(-50%);width:clamp(82px,58%,188px);max-width:80%;display:block}
 .sign-cord{position:absolute;left:50%;bottom:calc(100% - 2px);width:60%;height:clamp(19px,4.5dvh,48px);transform:translateX(-50%);pointer-events:none}
 .sign-cord:before{content:"";position:absolute;inset:0;background:#6c6861;clip-path:polygon(0 100%,49% 0,51% 0,100% 100%,98% 100%,50% 4%,2% 100%)}
@@ -160,8 +157,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-vis
 }
 .shelf-scroll::-webkit-scrollbar{display:none}
 .book-grid{margin:0;height:100%;width:max-content;min-width:max-content;display:flex;gap:0;align-items:center;padding:0;flex:0 0 auto}
-.book-grid.single-book{width:100%;min-width:100%;justify-content:center}
-.shelf-cycle{display:flex;flex:none;gap:var(--book-gap);height:calc(var(--cover-h) + 76px);align-items:center;padding-right:var(--book-gap)}
 .book-card{position:relative;display:block;flex:0 0 var(--spine-w);width:var(--spine-w);height:var(--cover-h);min-width:0;min-height:0;padding:0;margin:0;border:0;background:transparent;perspective:1000px;box-shadow:none;isolation:auto;transition:width .36s cubic-bezier(.2,.6,.2,1),flex-basis .36s cubic-bezier(.2,.6,.2,1),transform .26s ease}
 .book-card.revealed,.book-card:focus-visible{width:calc(var(--cover-w) + 20px);flex-basis:calc(var(--cover-w) + 20px);z-index:10;transform:translateY(-8px)}
 .book-model{position:absolute;top:0;left:50%;width:var(--cover-w);height:var(--cover-h);transform:translateX(-50%) rotateY(90deg);transform-style:preserve-3d;transition:transform .46s cubic-bezier(.18,.68,.25,1);pointer-events:none;will-change:transform}
@@ -256,9 +251,6 @@ body:has(.reader.night:not([hidden])) .dialog :is(.danger-btn,.chapter-review bu
 .glass-right{background-position:center;background-size:145% 100%}
 .glass-panel:before{content:"";position:absolute;top:0;bottom:0;width:clamp(4px,.8vmin,9px);background:linear-gradient(90deg,#696968,#c7c6c2 18%,#fff 40%,#a4a29e 78%,#64635e);box-shadow:3px 0 6px #554d4126}
 .glass-left:before{right:-3px}.glass-right:before{left:-3px}
-.door-handle{height:24%;top:45%;width:clamp(9px,1.6vmin,17px);background:linear-gradient(90deg,#686966,#cccac3 23%,#fff 41%,#aba9a3 76%,#76756e);box-shadow:5px 8px 7px #50472d42;border-radius:4px}
-.door-handle:before,.door-handle:after{content:"";position:absolute;left:-24%;width:148%;aspect-ratio:1;background:radial-gradient(circle at 32% 27%,white,#b4b2a9 46%,#6a6860 75%);border-radius:50%;z-index:-1}
-.door-handle:before{top:4%}.door-handle:after{bottom:4%}
 .hanging-sign{top:31%;left:clamp(30%,17vmin,49%);width:min(72%,29vmin,270px);transform-origin:50% -8vh;rotate:-2deg}
 .sign-cord{height:8dvh;width:68%}
 .sign-cord:after{height:10px;width:10px;left:calc(50% - 5px);background:radial-gradient(circle at 30% 30%,#fff,#817d75 60%);box-shadow:2px 3px 4px #40260647}
@@ -266,10 +258,18 @@ body:has(.reader.night:not([hidden])) .dialog :is(.danger-btn,.chapter-review bu
 .opening .hanging-sign{animation:swing .85s ease-in-out}
 @keyframes swing{35%{rotate:10deg}80%{rotate:-6deg}}
 .enter-text{bottom:max(8%,env(safe-area-inset-bottom));background:#fffc;border:1px solid #d5d1cb;border-radius:30px;color:var(--maroon);font:16px Georgia,serif;letter-spacing:.045em;padding:13px 25px;box-shadow:0 3px 13px #43342212}
-@media(max-aspect-ratio:1/1){.hanging-sign{left:48%;width:71%;top:32%}.glass-left .door-handle{right:8%}.glass-right .door-handle{left:8%}}
 @media(max-height:480px){.hanging-sign{top:24%;left:41%}.enter-text{bottom:5%}}
 .breeze{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1;background:radial-gradient(ellipse at 27% 20%,#fff6db99,transparent 71%);opacity:.57}
 .entrance .breeze{opacity:1}
-.breeze canvas{position:absolute;inset:-4%;width:108%;height:108%;filter:blur(clamp(4px,1.05vmin,16px))}
+.breeze canvas{position:absolute;inset:-4%;width:108%;height:108%;filter:blur(clamp(2px,.58vmin,10px))}
 .reader .breeze{opacity:.35;mask-image:linear-gradient(90deg,#000,transparent 25% 75%,#000)}
 .reader.night .breeze{display:none}
+
+.book-grid{min-width:100%;justify-content:center;padding-inline:11vw;gap:var(--book-gap);overflow-anchor:none}
+.shelf-scroll{overflow-anchor:none;scroll-padding-inline:10vw}
+.hanging-sign{width:min(76%,42vmin,350px);left:46%;container-type:inline-size}
+.sign-plate,.door:hover .sign-plate{display:flex;flex-direction:column;align-items:center;gap:1.3cqw;padding:7cqw 0 8cqw;white-space:nowrap;letter-spacing:0;font-size:15cqw;line-height:1.1}
+.sign-plate small{font:400 max(10px,5.8cqw)/1.12 Georgia,serif;letter-spacing:.16em;padding-left:.16em}
+.sign-plate small+small{font-style:italic;letter-spacing:.045em}
+@media(max-width:550px) and (orientation:portrait){.hanging-sign{width:86%;left:49%}}
+@media(max-height:480px){.hanging-sign{top:23%;left:49%}}

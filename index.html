@@ -11,19 +11,14 @@
 <body>
   <main id="app" aria-live="off">
     <section id="entrance" class="screen entrance" aria-label="Library entrance">
+      <div class="room-reveal" aria-hidden="true"></div>
       <div class="entrance-scene">
         <div class="wall-light"></div>
         <div class="doorway">
           <div class="door-frame">
             <div class="inside"></div>
-            <button id="door" class="door" aria-label="Open the door to Runa’s library">
-              <span class="door-glass"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              <span class="nameplate">runa</span>
-              <span class="door-panels"><i></i><i></i></span>
-              <span class="knob"><i></i></span>
-              <span class="door-bottom"></span>
-            </button>
-            <div class="ivy" id="ivy" aria-hidden="true"></div>
+            <button id="door" class="door" aria-label="Open the door to Runa’s library"></button>
+            <div class="ivy" aria-hidden="true"><i class="ivy-left"></i><i class="ivy-right"></i><i class="ivy-top"></i></div>
           </div>
           <div class="doorstep"></div>
         </div>
@@ -42,7 +37,7 @@
         <div id="collection-loop" class="collection-loop" tabindex="0" aria-label="Scroll through book collections"></div>
       </div>
       <footer class="desk-footer">
-        <button id="backup-open" class="quiet-btn">Library backup</button>
+        <div class="footer-buttons"><button id="sync-open" class="quiet-btn sync-btn">Cloud sync</button><button id="backup-open" class="quiet-btn">Library backup</button></div>
         <span class="scroll-hint">Scroll to explore <span aria-hidden="true">↕</span></span>
       </footer>
     </section>
@@ -54,7 +49,7 @@
         <h1 id="collection-title"></h1>
         <button class="quiet-btn" id="add-shelf">+ Add book</button>
       </header>
-      <div id="shelf-scroll" class="shelf-scroll">
+      <div id="shelf-scroll" class="shelf-scroll" tabindex="0" aria-label="Looping bookshelf. Scroll left or right.">
         <div id="book-grid" class="book-grid"></div>
         <div id="empty-shelf" class="empty-shelf" hidden>
           <div class="empty-book" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -62,7 +57,7 @@
           <button id="empty-add" class="primary">Add your first book</button>
         </div>
       </div>
-      <footer class="desk-footer"><button id="shelf-backup" class="quiet-btn">Library backup</button><span id="book-count"></span></footer>
+      <footer class="desk-footer"><div class="footer-buttons"><button id="sync-shelf" class="quiet-btn sync-btn">Cloud sync</button><button id="shelf-backup" class="quiet-btn">Library backup</button></div><span id="book-count"></span></footer>
     </section>
 
     <section id="reader" class="screen reader" hidden>
@@ -94,13 +89,24 @@
   </dialog>
   <dialog id="backup-dialog" class="dialog">
     <div class="dialog-heading"><h2>Library backup</h2><button class="close-btn" data-close="backup-dialog" aria-label="Close">×</button></div>
-    <p>Your books are saved privately in this browser. Export them before clearing site data, or import the backup on another device.</p>
+    <p>Export a private copy of your current library. When signed in to cloud sync, the backup contains your synced account’s books; otherwise, it contains this device’s local books.</p>
     <button class="primary full" id="export-library">Export library</button>
     <label class="file-label">Restore from backup<input id="backup-file" type="file" accept=".json,application/json"></label>
     <p id="backup-status" role="status"></p>
   </dialog>
+  <dialog id="sync-dialog" class="dialog sync-dialog">
+    <div class="dialog-heading"><h2>Cloud sync</h2><button class="close-btn" data-close="sync-dialog" aria-label="Close">×</button></div>
+    <div id="sync-identity" class="sync-identity" hidden></div>
+    <p id="sync-description" role="status"></p>
+    <p id="sync-setup" hidden>To enable sync, create your Firebase project, add the web configuration to <code>firebase-config.js</code>, enable Google Authentication, and publish the supplied Firestore security rules. Instructions are in SETUP_FIREBASE.md.</p>
+    <button class="primary full" id="sync-sign-in" hidden>Sign in with Google</button>
+    <button class="primary full" id="sync-local-import" hidden>Copy device books to my account</button>
+    <button class="quiet-sync" id="sync-retry" hidden>Retry sync</button>
+    <button class="quiet-sync" id="sync-sign-out" hidden>Sign out</button>
+    <p id="sync-extra" class="sync-extra"></p>
+  </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
-  <div id="transition-cover" class="transition-cover" hidden></div>
+  <div id="transition-cover" class="transition-cover" hidden aria-hidden="true"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

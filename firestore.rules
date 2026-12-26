@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Replace the placeholder with your exact Google account email before publishing.
+    // This limits the whole project to Runa's account AND to that account's own UID.
+    function owner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "YOUR_GOOGLE_EMAIL";
+    }
+    match /users/{uid}/{document=**} {
+      allow read, write: if owner(uid);
+    }
+  }
+}

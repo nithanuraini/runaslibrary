@@ -1,28 +1,34 @@
-# runa’s library
-A personal, responsive reading library for GitHub Pages. All website assets and the PDF reader library are bundled; no build step, account, or server is required.
+# runa’s library — coastal edition
 
-## Publish to GitHub Pages
+A personal, responsive reading sanctuary for GitHub Pages. The website has no build step.
 
-1. Create a new repository (or use your existing library repository after making a backup).
-2. Upload the **contents** of this folder (including `assets/`, `index.html`, `style.css`, `app.js`, and `parsers.js`) to the repository root. Do not upload the ZIP itself.
-3. In the repository, go to **Settings → Pages**. Choose **Deploy from a branch**, select **main**, and select **/(root)**. Save.
-4. Open the GitHub Pages URL once deployment finishes. All paths are relative, so a project-site URL works.
+## Publish
 
-For a local preview, run `python -m http.server 8000` from this folder and visit `http://localhost:8000`. Opening index.html directly as a file may prevent module loading.
+1. Extract this ZIP and upload the **contents** to your existing library repository (or a new one).
+2. Open GitHub **Settings → Pages**, select **Deploy from a branch**, then **main** and **/(root)**.
+3. Visit the GitHub Pages URL once deployment completes.
+4. For private, cross-device synchronization, follow **SETUP_FIREBASE.md**. Before configuration the website remains in local mode. Do not add confidential credentials to GitHub.
+
+For a local preview, use `python -m http.server 8000` from this folder and visit http://localhost:8000. Opening index.html directly may prevent JavaScript modules from loading.
+
+## Explore the library
+
+- Click the realistic rectangular green door to see it swing open and move into the warm coastal reading room. The huge window looks out onto the shore before the view reaches the desk.
+- Scroll the collection folders vertically; five distinct collections repeat in a loop.
+- Scroll the shelf left/right with the mouse wheel, trackpad, touch swipe, or keyboard arrow keys while the shelf has focus. The resting books display their spines. Hover a spine to swivel its original cover toward you, and click to open. On a touchscreen, tap to reveal the cover, then tap again to open.
+- The book opens with a hinged-front-cover animation and turning pages, then the view zooms into the chapter reader. With a single book, a single centered spine is shown instead of duplicating that lone book.
+- Chapters remain separate, each with its own continuous scrolling. Font sizes are Calibri 11 pt and 15 pt for the book title, with sans-serif fallbacks when Calibri is not installed.
 
 ## Add books
 
-- Choose a collection: stories, shorts, self improvements, businesses, or interesting things.
-- Click **Add book**, enter the title, and select a DOCX or a text-based PDF. Choose the original cover image if available.
-- The app detects standalone chapter headers (Prolog/Prologue, Chapter 1, Bab 1, Epilog/Epilogue, etc.). A manuscript without recognized headings receives a single chapter. Standard numbered headers and Roman numerals are recognized.
-- Choose **Review or adjust chapter breaks** if required. Use lines like `## Prolog`, `## Chapter 1`, and `## Epilog` to mark breaks. Manual textual edits replace original formatting; otherwise DOCX preserves paragraph spacing, alignment, indentation, basic run-level bold/italic/underline, and paragraph breaks. The reader intentionally normalizes font size/family/color. PDF reconstruction is approximate; scanned PDFs require OCR first.
-- Save. Open a cover to enter its reader. Chapter tabs switch to a single chapter; there are no automatic chapter-to-chapter transitions.
-- **Book settings** lets you edit metadata, replace a manuscript/cover, adjust chapters, or delete a book.
+Choose a collection, then **Add book**. Upload a DOCX or selectable-text PDF, and choose an original cover image. Standalone Prolog/Prologue, Chapter 1, Bab 1, Epilog/Epilogue, and other supported chapter headings are detected. Use **Review or adjust chapter breaks** if necessary. In DOCX, paragraph spacing, alignment, indentation and basic emphasis are preserved unless you edit the plain-text chapter review. PDF reconstruction is approximate; scanned PDFs need OCR.
 
-## Storage and multiple devices
+Once signed in and configured, additions and edits are placed in your account's private synchronization queue and published to Firestore. Existing local books are preserved and can be explicitly copied to the signed-in account.
 
-All uploaded books and covers remain in this browser's IndexedDB. GitHub Pages serves the app but does not upload your private manuscripts to GitHub or synchronize devices. Export using **Library backup** and import that backup on another device or after clearing site data. Backups contain the manuscripts and cover images; keep them somewhere private. Use the same URL/browser profile for persistent access. The browser may purge storage under pressure, so keep backups. There is no login/authentication or cross-device cloud sync.
+## Backups and storage
 
-The background images are the supplied desk and reading artwork. The five UI colors are #6A0A1F, #8B2C3C, #6C7A89, #D9DDE2, #F5F2EE. The doorway, ivy and ambient breeze are CSS animations. Reduced-motion preferences are honored. Reader typography is Calibri 11 pt with fallback fonts where Calibri is not installed; title is Calibri 15 pt bold.
+**Library backup** exports the current account's library (or your local-device library if signed out) to a JSON backup. Keep this backup private. The app stores local books in IndexedDB; configured cloud mode uses a separate UID-scoped cache and persistent outbox. The project does not upload original DOCX/PDF binaries. Read SETUP_FIREBASE.md for the cloud limits, security rules, and migration instructions.
 
-PDF.js is bundled under Apache 2.0; its license is included in assets/pdfjs/LICENSE.
+The two original backgrounds and newly generated door, ivy and coastal-room visuals are included. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use a sampled color from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
+
+PDF.js is bundled under Apache 2.0; its license is included at assets/pdfjs/LICENSE.

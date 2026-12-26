@@ -1,4 +1,5 @@
 import {parseDocx,parsePdf,splitChapters,toChapterText,fromChapterText} from "./parsers.js";
+import {createCloud,cloudConfigured} from "./cloud-sync.js";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;};
@@ -15,30 +16,83 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduced()?0:ms));
 let db,books=[],currentScreen="entrance",currentCategory="stories",currentBook=null,currentChapter=0;
 let coverToken=0;
 let editingId=null,importedParagraphs=null,importedChapters=null,coverData="",reviewArea=null,originalReview="",isParsing=false,parseToken=0,toastTimer,transitioning=false;
+let cloud=null,cloudUser=null,activeScope=null,authGeneration=0,offeredSignIn=false,cloudReady=false;
+let unwatchBooks=null,unwatchProgress=null,unwatchAuth=null,flushTimer=null,flushing=false,reconcileChain=Promise.resolve(),syncStatus=cloudConfigured?"Connecting to Firebase…":"Cloud sync has not been configured.",localBookCount=0;
 const dbReady=new Promise((resolve,reject)=>{
-  const request=indexedDB.open("runa-library-v2",1);
-  request.onupgradeneeded=()=>{request.result.createObjectStore("books",{keyPath:"id"});};
+  const request=indexedDB.open("runa-library-v2",2);
+  request.onupgradeneeded=()=>{
+    const d=request.result;
+    if(!d.objectStoreNames.contains("books"))d.createObjectStore("books",{keyPath:"id"});
+    if(!d.objectStoreNames.contains("cloudBooks"))d.createObjectStore("cloudBooks",{keyPath:"key"});
+    if(!d.objectStoreNames.contains("syncOutbox"))d.createObjectStore("syncOutbox",{keyPath:"key"});
+  };
   request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error);
+  request.onblocked=()=>{setSyncStatus("Close older library tabs and reload to finish updating storage.");};
 });
+const bookKey=(scope,id)=>scope+"|book|"+id;
+const progressKey=(scope,id)=>scope+"|progress|"+id;
+async function allRecords(name){
+  db ||= await dbReady;
+  return new Promise((res,rej)=>{const req=db.transaction(name).objectStore(name).getAll();req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});
+}
 async function loadBooks(){
-  db=await dbReady;
-  books=await new Promise((res,rej)=>{const req=db.transaction("books").objectStore("books").getAll();req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});
-  books.sort((a,b)=>(b.updated||0)-(a.updated||0));
+  db ||= await dbReady;
+  const scope=activeScope,local=await allRecords("books");localBookCount=local.length;
+  const loaded=scope?(await allRecords("cloudBooks")).filter(x=>x.scope===scope).map(x=>x.book):local;
+  if(scope!==activeScope)return;
+  books=loaded.sort((a,b)=>(b.updated||0)-(a.updated||0));
+  updateSyncUI();
 }
 async function storeBooks(records){
-  db ||= await dbReady;
+  db ||= await dbReady;const scope=activeScope;
   await new Promise((resolve,reject)=>{
-    const tx=db.transaction("books","readwrite"), os=tx.objectStore("books");
-    records.forEach(b=>os.put(b));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    const tx=db.transaction(scope?["cloudBooks","syncOutbox"]:["books"],"readwrite");
+    if(scope){
+      const os=tx.objectStore("cloudBooks"),outbox=tx.objectStore("syncOutbox");
+      records.forEach(b=>{
+        const key=bookKey(scope,b.id),token=crypto.randomUUID(),updated=b.updated||Date.now();
+        os.put({key,scope,book:{...b,updated},revision:"",updated});
+        outbox.put({key,scope,kind:"book",id:b.id,book:{...b,updated},updated,token});
+      });
+    }else records.forEach(b=>tx.objectStore("books").put(b));
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
-  await loadBooks();
+  await loadBooks();if(scope&&scope===activeScope)scheduleFlush();
 }
 async function removeBook(id){
+  db ||= await dbReady;const scope=activeScope;
   await new Promise((resolve,reject)=>{
-    const tx=db.transaction("books","readwrite");tx.objectStore("books").delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    const tx=db.transaction(scope?["cloudBooks","syncOutbox"]:["books"],"readwrite");
+    if(scope){
+      const key=bookKey(scope,id);tx.objectStore("cloudBooks").delete(key);
+      tx.objectStore("syncOutbox").put({key,scope,id,kind:"delete",updated:Date.now(),token:crypto.randomUUID()});
+    }else tx.objectStore("books").delete(id);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
-  await loadBooks();
+  await loadBooks();if(scope&&scope===activeScope)scheduleFlush();
+}
+async function cacheIfNoPending(scope,id,book,manifest){
+  if(scope!==activeScope)return false;
+  const key=bookKey(scope,id);
+  return new Promise((resolve,reject)=>{
+    let changed=false;
+    const tx=db.transaction(["cloudBooks","syncOutbox"],"readwrite"),outbox=tx.objectStore("syncOutbox"),cache=tx.objectStore("cloudBooks");
+    const pending=outbox.get(key);
+    pending.onsuccess=()=>{
+      if(pending.result||scope!==activeScope)return;
+      if(manifest.deleted){cache.delete(key);changed=true;}
+      else if(book){cache.put({key,scope,book,revision:manifest.revision,updated:manifest.updated});changed=true;}
+    };
+    tx.oncomplete=()=>resolve(changed);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+}
+async function deleteCompletedOp(op){
+  return new Promise((resolve,reject)=>{
+    let removed=false;const tx=db.transaction("syncOutbox","readwrite"),os=tx.objectStore("syncOutbox"),req=os.get(op.key);
+    req.onsuccess=()=>{if(req.result?.token===op.token){os.delete(op.key);removed=true;}};
+    tx.oncomplete=()=>resolve(removed);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
 }
 function notify(message){
   $("toast").textContent=message;$("toast").hidden=false;clearTimeout(toastTimer);
@@ -53,7 +107,7 @@ function statePath(view,cat,book){
   return "#read/"+encodeURIComponent(book.id);
 }
 function navigate(view,cat=currentCategory,book=null,replace=false){
-  const hash=statePath(view,cat,book);
+  deferredReadId=null;const hash=statePath(view,cat,book);
   if(location.hash!==hash)history[replace?"replaceState":"pushState"]({}, "",hash);
   show(view,cat,book);
 }
@@ -61,7 +115,7 @@ function show(view,cat=currentCategory,book=null){
   if(view==="reader"&&!book)view="shelf";
   currentScreen=view;currentCategory=cat;
   for(const s of ["entrance","collections","shelf","reader"])$(s).hidden=s!==view;
-  if(view==="entrance"){$("entrance").classList.remove("opening");$("door").disabled=false;$("enter-text").disabled=false;}
+  if(view==="entrance"){$("entrance").classList.remove("opening","walking","room-fade");$("door").disabled=false;$("enter-text").disabled=false;}
   if(view==="collections")renderCollections();
   if(view==="shelf")renderShelf(cat);
   if(view==="reader")renderReader(book);
@@ -78,52 +132,14 @@ function restoreRoute(){
 }
 window.addEventListener("popstate",restoreRoute);
 
-function growIvy(){
-  const ivy=$("ivy");
-  // A hand-arranged winding branch geometry, with individually animated leaves and flowers.
-  let seed=127;
-  const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  const paths=[
-    Array.from({length:30},(_,i)=>[7+7*Math.sin(i*.51)+i*.12,3+i*2.9]),
-    Array.from({length:31},(_,i)=>[94+6*Math.sin(i*.49)-i*.1,0+i*2.8]),
-    Array.from({length:20},(_,i)=>[8+i*4.55,5-7*Math.sin(i/19*Math.PI)+2.8*Math.sin(i*.62)])
-  ];
-  for(const path of paths){
-    for(let i=0;i<path.length;i++){
-      const [x,y]=path[i];
-      if(i<path.length-1){
-        const [x2,y2]=path[i+1];const branch=el("i","vine");
-        // A segment in percentages of the ivy frame, sized on the dominant vertical axis.
-        branch.style.left=x+"%";branch.style.top=y+"%";
-        branch.style.height=Math.max(.7,Math.hypot((x2-x)*.65,y2-y))+"%";
-        branch.style.setProperty("--angle",-Math.atan2((x2-x)*.65,y2-y)*180/Math.PI+"deg");
-        ivy.append(branch);
-      }
-      for(let j=0;j<2;j++){
-        const leaf=el("i","ivy-leaf"+(random()<.22?" gold":""));
-        leaf.style.left=(x+(j?0.6:-1.9)+random()*2)+"%";
-        leaf.style.top=(y-1+random()*1.5)+"%";
-        leaf.style.setProperty("--leaf-size",(2.9+random()*2.8)+"dvh");
-        leaf.style.setProperty("--r",(j?30+random()*100:145+random()*100)+"deg");
-        leaf.style.setProperty("--time",(3.6+random()*3)+"s");
-        leaf.style.setProperty("--delay",(-random()*8)+"s");
-        ivy.append(leaf);
-      }
-      if(random()<.31){
-        const flower=el("i","flower"+(random()<.45?" yellow":""));
-        flower.style.left=(x-2.1+random()*3)+"%";flower.style.top=(y-1)+"%";
-        flower.style.setProperty("--flower-size",(2.25+random()*1.65)+"dvh");
-        flower.style.setProperty("--r",random()*90+"deg");flower.style.setProperty("--delay",(-random()*5)+"s");
-        ivy.append(flower);
-      }
-    }
-  }
-}
-growIvy();
 async function enter(){
   if(transitioning)return;transitioning=true;
   $("door").disabled=true;$("enter-text").disabled=true;$("entrance").classList.add("opening");
-  await wait(1170);navigate("collections");transitioning=false;
+  if(!reduced()){
+    await wait(655);$("entrance").classList.add("walking");await wait(1120);await wait(790);
+  }
+  navigate("collections");transitioning=false;
+  if(cloudConfigured&&!cloudUser&&!offeredSignIn){offeredSignIn=true;openSyncDialog();}
 }
 $("door").addEventListener("click",enter);$("enter-text").addEventListener("click",enter);
 $("back-door").onclick=()=>navigate("entrance");
@@ -179,39 +195,136 @@ function coverElement(b){
   }else{const fallback=el("span","fallback-cover",b.title);fallback.append(el("small","","runa"));cover.append(fallback);}
   return cover;
 }
+let shelfBase=0,shelfAnchor=0,shelfCenter=0,shelfActive=null,shelfCount=0,shelfAdjusting=false,shelfResizeTimer;
+const spineTones=new Map();
+function getSpineTone(book){
+  const fallback={color:category(book.category).color,text:category(book.category).text};
+  if(!book.cover)return Promise.resolve(fallback);
+  const key=book.id+":"+book.updated;
+  if(spineTones.has(key))return spineTones.get(key);
+  const promise=new Promise(resolve=>{
+    const img=new Image();img.onload=()=>{
+      try{
+        const canvas=document.createElement("canvas");canvas.width=20;canvas.height=30;
+        const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,20,30);
+        const pixels=ctx.getImageData(0,0,5,30).data;let r=0,g=0,b=0,count=0;
+        for(let i=0;i<pixels.length;i+=4){if(pixels[i+3]<100)continue;r+=pixels[i];g+=pixels[i+1];b+=pixels[i+2];count++;}
+        if(!count){resolve(fallback);return;}
+        r=Math.round(r/count);g=Math.round(g/count);b=Math.round(b/count);
+        const brightness=(r*299+g*587+b*114)/1000;
+        resolve({color:"rgb("+r+","+g+","+b+")",text:brightness>145?"#33251f":"#f5f2ee"});
+      }catch{resolve(fallback);}
+    };img.onerror=()=>resolve(fallback);img.src=book.cover;
+  });
+  spineTones.set(key,promise);return promise;
+}
+function revealCard(card){
+  if(shelfActive===card)return;
+  if(shelfActive)shelfActive.classList.remove("revealed");
+  shelfActive=card;if(card)card.classList.add("revealed");
+}
+function buildBookCard(book,main){
+  const card=el("button","book-card");card.type="button";card.setAttribute("aria-label","Read "+book.title);
+  if(!main)card.tabIndex=-1;
+  const model=el("span","book-model");
+  const front=el("span","book-face book-front"),cover=coverElement(book);front.append(cover);
+  const spine=el("span","book-spine"),label=el("span","spine-title",book.title);spine.append(label);
+  const c=category(book.category);card.style.setProperty("--spine-color",c.color);card.style.setProperty("--spine-text",c.text);
+  getSpineTone(book).then(t=>{card.style.setProperty("--spine-color",t.color);card.style.setProperty("--spine-text",t.text);});
+  model.append(front,el("span","book-face book-back"),spine,el("span","book-foreedge"),el("span","book-top"),el("span","book-bottom"));
+  card.append(model,el("span","book-name-below",book.title));
+  let pointer="mouse";
+  card.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"&&!transitioning)revealCard(card);});
+  card.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&shelfActive===card&&!transitioning)revealCard(null);});
+  card.addEventListener("pointerdown",e=>{pointer=e.pointerType;});
+  card.addEventListener("focus",()=>{if(card.matches(":focus-visible"))revealCard(card);});
+  card.addEventListener("blur",()=>{if(shelfActive===card)revealCard(null);});
+  card.onclick=e=>{
+    if(transitioning)return;
+    if(e.detail!==0&&pointer==="touch"&&shelfActive!==card){revealCard(card);return;}
+    revealCard(card);openBook(book,front);
+  };
+  return card;
+}
 function renderShelf(cat){
   const c=category(cat),list=bookByCategory(c.id);$("collection-title").textContent=c.name;
-  const grid=$("book-grid");grid.replaceChildren();$("empty-shelf").hidden=!!list.length;
-  $("book-count").textContent=list.length+" "+(list.length===1?"book":"books");
-  for(const book of list){
-    const card=el("button","book-card");card.type="button";card.setAttribute("aria-label","Read "+book.title);
-    const cover=coverElement(book);
-    card.append(cover,el("span","book-title",book.title));card.onclick=()=>openBook(book,cover);grid.append(card);
-  }
-  $("shelf-scroll").scrollLeft=0;
-  requestAnimationFrame(()=>{if(currentScreen==="shelf"&&$("shelf-scroll").scrollWidth>$("shelf-scroll").clientWidth+5)$("book-count").textContent=list.length+" "+(list.length===1?"book":"books")+" · Scroll sideways ↔";});
+  const shelf=$("shelf-scroll"),grid=$("book-grid");revealCard(null);grid.replaceChildren();$("empty-shelf").hidden=!!list.length;
+  shelf.classList.toggle("is-empty",!list.length);grid.classList.toggle("single-book",list.length===1);
+  shelfCount=list.length;shelfBase=0;shelfAnchor=0;shelfAdjusting=true;
+  const touch=matchMedia("(hover:none)").matches;
+  $("book-count").textContent=list.length+" "+(list.length===1?"book":"books")+(list.length?(touch?" · Tap to reveal, tap again to read":" · Hover to reveal, click to read"):"");
+  if(!list.length){shelfAdjusting=false;return;}
+  const makeCycle=main=>{const cycle=el("div","shelf-cycle");if(!main)cycle.setAttribute("aria-hidden","true");list.forEach(book=>cycle.append(buildBookCard(book,main)));return cycle;};
+  grid.append(makeCycle(true));shelf.scrollLeft=0;
+  requestAnimationFrame(()=>{
+    if(currentScreen!=="shelf"||currentCategory!==cat)return;
+    if(list.length===1){shelfAdjusting=false;return;}
+    shelfBase=grid.firstElementChild.getBoundingClientRect().width;
+    const half=Math.max(2,Math.ceil(shelf.clientWidth/Math.max(1,shelfBase))+2);
+    shelfCenter=half;
+    const actual=grid.firstElementChild;grid.replaceChildren();
+    for(let i=0;i<half*2+1;i++)grid.append(i===half?actual:makeCycle(false));
+    requestAnimationFrame(()=>{
+      shelfAnchor=grid.children[half].getBoundingClientRect().left-shelf.getBoundingClientRect().left+shelf.scrollLeft;
+      shelf.scrollLeft=shelfAnchor;shelfAdjusting=false;
+    });
+  });
 }
-$("shelf-scroll").addEventListener("wheel",e=>{
-  const shelf=$("shelf-scroll");
-  if(shelf.scrollWidth>shelf.clientWidth+5 && Math.abs(e.deltaY)>Math.abs(e.deltaX) && !e.ctrlKey){e.preventDefault();shelf.scrollLeft+=e.deltaY;}
+function normalizeShelf(){
+  if(currentScreen!=="shelf"||shelfAdjusting||shelfCount<2||!shelfBase||shelfActive)return;
+  const shelf=$("shelf-scroll"),x=shelf.scrollLeft;
+  const delta=x-shelfAnchor;
+  if(Math.abs(delta)>shelfBase*.55){
+    shelfAdjusting=true;shelf.scrollLeft=x-Math.round(delta/shelfBase)*shelfBase;
+    requestAnimationFrame(()=>{shelfAdjusting=false;});
+  }
+}
+const shelfScroll=$("shelf-scroll");
+shelfScroll.addEventListener("scroll",normalizeShelf,{passive:true});
+shelfScroll.addEventListener("wheel",e=>{
+  if(shelfCount<2||e.ctrlKey)return;e.preventDefault();revealCard(null);
+  // The mouse wheel, trackpad and sideways wheel all move through the same circular sequence.
+  const delta=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;
+  shelfScroll.scrollLeft+=delta*(e.deltaMode===1?17:e.deltaMode===2?shelfScroll.clientWidth:1);
+  normalizeShelf();
 },{passive:false});
-async function openBook(book,cover){
+let touchStart=0;
+shelfScroll.addEventListener("touchstart",e=>{touchStart=e.touches[0]?.clientX||0;},{passive:true});
+shelfScroll.addEventListener("touchmove",e=>{if(Math.abs((e.touches[0]?.clientX||0)-touchStart)>8)revealCard(null);},{passive:true});
+shelfScroll.addEventListener("keydown",e=>{
+  if(!["ArrowLeft","ArrowRight"].includes(e.key)||e.target!==shelfScroll)return;
+  e.preventDefault();revealCard(null);shelfScroll.scrollLeft+=(e.key==="ArrowLeft"?-1:1)*Math.max(70,shelfBase/Math.max(1,shelfCount));normalizeShelf();
+});
+window.addEventListener("resize",()=>{clearTimeout(shelfResizeTimer);shelfResizeTimer=setTimeout(()=>{if(currentScreen==="shelf"&&!transitioning)renderShelf(currentCategory);},170);});
+async function openBook(book,front){
   if(transitioning)return;transitioning=true;
   if(reduced()){navigate("reader",book.category,book);transitioning=false;return;}
-  const ghost=$("transition-cover"),rect=cover.getBoundingClientRect();
-  ghost.replaceChildren(...[...cover.children].map(n=>n.cloneNode(true)));
-  Object.assign(ghost.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",opacity:1});
-  ghost.hidden=false;
-  const targetHeight=Math.min(innerHeight*1.6,Math.max(innerHeight*1.18,innerWidth*1.12)),targetWidth=targetHeight*rect.width/rect.height;
-  const scale=targetHeight/rect.height, x=(innerWidth-rect.width)/2-rect.left,y=(innerHeight-rect.height)/2-rect.top;
-  const anim=ghost.animate([{transform:"translate(0,0) scale(1)",opacity:1},{transform:"translate("+x+"px,"+y+"px) scale("+scale+")",opacity:1,offset:.65},{transform:"translate("+x+"px,"+y+"px) scale("+(Math.max(scale,targetWidth/rect.width)*1.06)+")",opacity:0}],{duration:900,easing:"cubic-bezier(.25,.6,.26,1)",fill:"forwards"});
-  await wait(545);navigate("reader",book.category,book);
-  try{await anim.finished;}catch{}
-  ghost.hidden=true;ghost.replaceChildren();ghost.getAnimations().forEach(a=>a.cancel());transitioning=false;
+  await wait(110);
+  const ghost=$("transition-cover"),rect=front.getBoundingClientRect();
+  ghost.replaceChildren();ghost.className="transition-cover";
+  const veil=el("div","book-opening-veil"),spread=el("div","opening-spread");
+  const spreadW=Math.min(innerWidth*.9,innerHeight*1.13,800),spreadH=spreadW*.75;
+  const initialScale=Math.max(.10,Math.min(1.1,Math.max(rect.width,72)/(spreadW/2)));
+  const dx=rect.left+rect.width/2-innerWidth/2-spreadW*initialScale/4,dy=rect.top+rect.height/2-innerHeight/2;
+  ghost.style.setProperty("--spread-width",spreadW+"px");ghost.style.setProperty("--spread-height",spreadH+"px");
+  ghost.style.setProperty("--start-scale",initialScale);ghost.style.setProperty("--start-x",dx+"px");ghost.style.setProperty("--start-y",dy+"px");
+  const left=el("div","opening-paper opening-left"),right=el("div","opening-paper opening-right");
+  left.append(el("div","opening-paper-title",book.title),el("div","opening-paper-lines"));
+  const first=book.chapters[0],excerpt=(first?.paragraphs||[]).map(p=>p.text).join("\n\n").slice(0,950);
+  right.append(el("div","opening-paper-title",first?.title||book.title),el("div","opening-paper-text",excerpt));
+  spread.append(left,right);
+  const pages=el("div","turn-pages");for(let i=0;i<3;i++)pages.append(el("div","turn-page"));spread.append(pages);
+  const jacket=el("div","opening-jacket"),jfront=el("div","opening-jacket-face");jfront.append(coverElement(book));jacket.append(jfront,el("div","opening-jacket-inside"));spread.append(jacket);ghost.append(veil,spread);
+  ghost.hidden=false;ghost.getBoundingClientRect();
+  requestAnimationFrame(()=>ghost.classList.add("unfold"));
+  await wait(735);ghost.classList.add("turning");
+  await wait(960);ghost.classList.add("zooming");
+  await wait(470);navigate("reader",book.category,book);ghost.classList.add("dissolving");
+  await wait(400);ghost.hidden=true;ghost.replaceChildren();ghost.className="transition-cover";transitioning=false;revealCard(null);
 }
 function renderReader(b){
   currentBook=b;currentCategory=b.category;$("reader-title").textContent=b.title;
-  const saved=Number(safeLocalGet("chapter:"+b.id));
+  const saved=activeScope?Number(readCloudProgress(b.id)?.chapter):Number(safeLocalGet("chapter:"+b.id));
   currentChapter=Number.isInteger(saved)&&saved>=0&&saved<b.chapters.length?saved:0;
   renderChapterTabs();renderChapter(currentChapter,false);
 }
@@ -248,16 +361,29 @@ function addParagraph(parent,p){
 }
 function renderChapter(index,userAction){
   const chapter=currentBook.chapters[index];if(!chapter)return;
-  currentChapter=index;safeLocalSet("chapter:"+currentBook.id,String(index));
+  currentChapter=index;if(!activeScope)safeLocalSet("chapter:"+currentBook.id,String(index));
   const article=$("chapter-content");article.replaceChildren();article.setAttribute("aria-labelledby","chapter-tab-"+index);
   [...$("chapter-tabs").children].forEach((btn,i)=>{btn.setAttribute("aria-selected",String(i===index));btn.tabIndex=i===index?0:-1;});
   if(chapter.title)article.append(el("p","chapter-heading",chapter.title));
   if(chapter.paragraphs.length)chapter.paragraphs.forEach(p=>addParagraph(article,p));
   else article.append(el("p","chapter-empty","This chapter is empty."));
-  const sc=$("reading-scroll");sc.scrollTop=userAction?0:Number(safeLocalGet("scroll:"+currentBook.id+":"+index))||0;
+  const sc=$("reading-scroll");
+  if(activeScope){
+    const p=readCloudProgress(currentBook.id);ignoreProgressUntil=Date.now()+350;
+    sc.scrollTop=userAction?0:(p?.chapter===index?Math.max(0,sc.scrollHeight-sc.clientHeight)*p.ratio:0);
+    if(userAction)recordProgress(currentBook.id,index,0);
+  }else sc.scrollTop=userAction?0:Number(safeLocalGet("scroll:"+currentBook.id+":"+index))||0;
   requestAnimationFrame(()=>{const tab=$("chapter-tab-"+index);if(!tab)return;const tabs=$("chapter-tabs");const rect=tab.getBoundingClientRect(),bounds=tabs.getBoundingClientRect();if(rect.left<bounds.left||rect.right>bounds.right)tabs.scrollLeft+=(rect.left+rect.right-bounds.left-bounds.right)/2;});
 }
-$("reading-scroll").addEventListener("scroll",()=>{if(currentScreen==="reader"&&currentBook)safeLocalSet("scroll:"+currentBook.id+":"+currentChapter,String($("reading-scroll").scrollTop));},{passive:true});
+let ignoreProgressUntil=0,progressWriteTimer=null;
+$("reading-scroll").addEventListener("scroll",()=>{
+  if(currentScreen!=="reader"||!currentBook)return;
+  const sc=$("reading-scroll");
+  if(!activeScope){safeLocalSet("scroll:"+currentBook.id+":"+currentChapter,String(sc.scrollTop));return;}
+  if(Date.now()<ignoreProgressUntil)return;
+  const id=currentBook.id,ch=currentChapter,ratio=sc.scrollTop/Math.max(1,sc.scrollHeight-sc.clientHeight),scope=activeScope;
+  clearTimeout(progressWriteTimer);progressWriteTimer=setTimeout(()=>{if(scope===activeScope)recordProgress(id,ch,ratio);},220);
+},{passive:true});
 
 /* Import, review, edit, and save books */
 for(const c of categories){const o=el("option","",c.name);o.value=c.id;$("book-category").append(o);}
@@ -332,12 +458,12 @@ $("book-form").addEventListener("submit",async e=>{
     await storeBooks([updated]);$("book-dialog").close();
     if(currentScreen==="reader"&&old)navigate("reader",cat,updated,true);
     else navigate("shelf",cat);
-    notify(old?"Book updated.":"Book added to "+category(cat).name+".");
+    notify((old?"Book updated.":"Book added to "+category(cat).name+".")+(activeScope?" Cloud sync queued.":""));
   }catch{setStatus("Couldn't save the book. Your browser storage may be full or unavailable.");}
   finally{$("save-book").disabled=false;}
 });
 $("delete-book").onclick=async()=>{
-  if(!editingId||!confirm("Delete this book from this browser? You can restore it from an exported backup."))return;
+  if(!editingId||!confirm(activeScope?"Delete this book from your synced library on all devices?":"Delete this book from this browser? You can restore it from an exported backup."))return;
   try{const cat=books.find(b=>b.id===editingId)?.category||currentCategory;await removeBook(editingId);$("book-dialog").close();navigate("shelf",cat);notify("Book deleted.");}
   catch{notify("Unable to delete this book.");}
 };
@@ -371,11 +497,206 @@ $("backup-file").addEventListener("change",async()=>{
   try{
     const data=JSON.parse(await f.text());
     if(data?.format!=="runa-library"||data.version!==1||!Array.isArray(data.books))throw new Error("This is not a Runa library backup.");
-    const records=data.books.map(sanitizeBackup);
+    const records=data.books.map(sanitizeBackup).map(b=>activeScope?{...b,updated:Date.now()}:b);
     if(!confirm("Import "+records.length+" books? Matching book IDs will be updated; other books will remain.")){$("backup-status").textContent="Import cancelled.";return;}
     await storeBooks(records);$("backup-status").textContent="Imported "+records.length+" books.";
     if(currentScreen==="collections")renderCollections();else if(currentScreen==="shelf")renderShelf(currentCategory);
   }catch(e){$("backup-status").textContent=e.message||"Unable to import this backup.";}
 });
-try{await loadBooks();restoreRoute();}
-catch(err){show("entrance");notify("Browser storage is unavailable. Books cannot be saved in this session.");}
+/* Authenticated cloud library. Its cache and durable outbox are isolated by Firebase project and UID. */
+function setSyncStatus(message){syncStatus=message;updateSyncUI();}
+function updateSyncUI(){
+  if(!$("sync-description"))return;
+  const id=$("sync-identity");id.hidden=!cloudUser;id.textContent=cloudUser?.email||cloudUser?.displayName||"";
+  $("sync-description").textContent=syncStatus;
+  $("sync-setup").hidden=cloudConfigured;
+  $("sync-sign-in").hidden=!cloudConfigured||!!cloudUser;$("sync-sign-in").disabled=!cloudReady;
+  $("sync-sign-out").hidden=!cloudUser;
+  $("sync-local-import").hidden=!cloudUser||!localBookCount;
+  $("sync-local-import").textContent=localBookCount?"Copy "+localBookCount+" device "+(localBookCount===1?"book":"books")+" to my account":"Copy device books to my account";
+  $("sync-retry").hidden=!cloudConfigured||(!cloudUser&&cloudReady);
+  $("sync-extra").textContent=cloudUser?"Uploads and deletions are synchronized across devices. Sign out before sharing your browser; cached books are scoped to your account.":"Local mode stays available without signing in. Existing device books can be copied to your account once you sign in.";
+  for(const id of ["sync-open","sync-shelf"]){
+    const b=$(id);b.classList.toggle("connected",!!cloudUser);b.classList.toggle("pending",!!cloudUser&&/queued|syncing|pending|offline|error|failed|permission/i.test(syncStatus));
+    b.textContent=cloudUser?(/^Library synced/.test(syncStatus)?"☁ Synced library":/fetching|syncing|connecting/i.test(syncStatus)?"☁ Syncing…":"☁ Sync pending"):"Cloud sync";
+  }
+}
+function openSyncDialog(){updateSyncUI();if(!$("sync-dialog").open)$("sync-dialog").showModal();}
+$("sync-open").onclick=openSyncDialog;$("sync-shelf").onclick=openSyncDialog;
+function readCloudProgress(id,scope=activeScope){
+  if(!scope)return null;
+  try{return JSON.parse(safeLocalGet("progress:"+scope+":"+id)||"null");}catch{return null;}
+}
+function saveCloudProgress(id,p,scope=activeScope){
+  if(scope)safeLocalSet("progress:"+scope+":"+id,JSON.stringify(p));
+}
+async function recordProgress(id,chapter,ratio){
+  const scope=activeScope;if(!scope)return;
+  const updated=Date.now(),token=crypto.randomUUID(),p={chapter,ratio:Math.max(0,Math.min(1,ratio)),updated,mutationId:token};
+  saveCloudProgress(id,p,scope);
+  try{
+    db ||= await dbReady;
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("syncOutbox","readwrite");
+      tx.objectStore("syncOutbox").put({key:progressKey(scope,id),scope,kind:"progress",id,chapter,ratio:p.ratio,updated,token});
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });
+    if(scope===activeScope)scheduleFlush(1700);
+  }catch{}
+}
+function acceptRemoteProgress(list,scope){
+  if(scope!==activeScope)return;
+  for(const remote of list){
+    if(!remote.id||!Number.isInteger(remote.chapter)||!Number.isFinite(remote.ratio)||!Number.isFinite(remote.updated))continue;
+    const cached=readCloudProgress(remote.id,scope);
+    if(!cached||remote.updated>cached.updated||(remote.updated===cached.updated&&String(remote.mutationId)>String(cached.mutationId)))saveCloudProgress(remote.id,{chapter:remote.chapter,ratio:Math.max(0,Math.min(1,remote.ratio)),updated:remote.updated,mutationId:remote.mutationId},scope);
+  }
+}
+function refreshVisibleLibrary(){
+  if(currentScreen==="collections")renderCollections();
+  else if(currentScreen==="shelf")renderShelf(currentCategory);
+  else if(currentScreen==="reader"){
+    const still=books.find(b=>b.id===currentBook?.id);
+    if(!still)navigate("shelf",currentCategory,null,true);
+    else if(still.updated!==currentBook.updated)renderReader(still);
+  }
+}
+let deferredReadId=null;
+function afterAuthRoute(){
+  const hash=location.hash;
+  if(hash.startsWith("#read/")){
+    try{
+      const target=decodeURIComponent(hash.slice(6));
+      if(activeScope&&!books.some(b=>b.id===target)){deferredReadId=target;show("collections");return;}
+    }catch{}
+  }
+  restoreRoute();
+}
+async function reconcileManifests(list,user,scope,generation){
+  if(scope!==activeScope||generation!==authGeneration)return;
+  const caches=new Map((await allRecords("cloudBooks")).filter(x=>x.scope===scope).map(x=>[x.book.id,x]));
+  const pending=new Set((await allRecords("syncOutbox")).filter(x=>x.scope===scope&&x.kind!=="progress").map(x=>x.id));
+  let changed=false;
+  for(const manifest of list){
+    if(scope!==activeScope||generation!==authGeneration)return;
+    if(!/^[a-zA-Z0-9-]{1,100}$/.test(manifest.id)||pending.has(manifest.id))continue;
+    const cached=caches.get(manifest.id);
+    if(manifest.deleted){if(cached)changed=(await cacheIfNoPending(scope,manifest.id,null,manifest))||changed;continue;}
+    if(cached?.revision===manifest.revision)continue;
+    const raw=await cloud.readBook(user,manifest.id,manifest),validated=sanitizeBackup(raw);
+    if(validated.id!==manifest.id)throw new Error("Invalid synced book identifier.");
+    validated.updated=manifest.updated;
+    changed=(await cacheIfNoPending(scope,manifest.id,validated,manifest))||changed;
+  }
+  if(scope!==activeScope||generation!==authGeneration)return;
+  if(changed){await loadBooks();refreshVisibleLibrary();}
+  if(deferredReadId){
+    const b=books.find(x=>x.id===deferredReadId);
+    if(b){deferredReadId=null;navigate("reader",b.category,b,true);}
+  }
+}
+function enqueueReconcile(list,user,scope,generation){
+  const action=reconcileChain.catch(()=>{}).then(()=>reconcileManifests(list,user,scope,generation));
+  reconcileChain=action.catch(e=>{if(scope===activeScope)setSyncStatus("Sync error: "+cloudError(e));});
+  return action;
+}
+function cloudError(error){
+  const code=error?.code||"";
+  if(code.includes("permission-denied"))return "Permission denied. Check your Firestore rules, exact Google email and database setup.";
+  if(code.includes("unauthorized-domain"))return "Authorize your GitHub Pages domain in Firebase Authentication.";
+  if(code.includes("popup-blocked"))return "Allow the Google sign-in popup and try again.";
+  if(code.includes("popup-closed"))return "Google sign-in was closed. Try again when ready.";
+  if(code.includes("operation-not-allowed"))return "Enable Google sign-in in Firebase Authentication.";
+  if(code.includes("unavailable")||!navigator.onLine)return "Offline or network unavailable. Device changes remain queued.";
+  return error?.message||"Please retry the cloud connection.";
+}
+function scheduleFlush(delay=350){
+  if(!cloudUser||!cloud)return;
+  clearTimeout(flushTimer);setSyncStatus(navigator.onLine?"Changes queued for sync…":"Offline — changes are saved here and queued.");
+  flushTimer=setTimeout(flushOutbox,delay);
+}
+async function flushOutbox(){
+  if(flushing||!cloudUser||!cloud||!activeScope)return;
+  const scope=activeScope,user=cloudUser,generation=authGeneration;
+  if(!navigator.onLine){setSyncStatus("Offline — changes are saved here and queued.");return;}
+  flushing=true;let succeeded=false;
+  try{
+    const ops=(await allRecords("syncOutbox")).filter(o=>o.scope===scope).sort((a,b)=>a.updated-b.updated);
+    if(ops.length)setSyncStatus("Syncing "+ops.length+" pending "+(ops.length===1?"change":"changes")+"…");
+    for(const op of ops){
+      if(scope!==activeScope||generation!==authGeneration)return;
+      let result;
+      if(op.kind==="progress"){
+        result=await cloud.writeProgress(user,op);
+        if(scope===activeScope)acceptRemoteProgress([{id:op.id,...result}],scope);
+      }else result=await cloud.writeBook(user,op);
+      if(scope!==activeScope||generation!==authGeneration)return;
+      const removed=await deleteCompletedOp(op);
+      if(removed&&op.kind==="book"&&!result.accepted){
+        const copy={...op.book,id:crypto.randomUUID(),title:op.book.title+" (conflict copy)",updated:Date.now()};
+        await storeBooks([copy]);notify("A newer cloud edit exists. Your edit was preserved as a conflict copy.");
+      }else if(removed&&op.kind==="delete"&&!result.accepted)notify("A newer cloud edit was kept instead of deleting it.");
+    }
+    if(scope!==activeScope||generation!==authGeneration)return;
+    // Fetch after publishing to catch a manifest that arrived while the local mutation was queued.
+    const manifests=await cloud.fetchManifests(user);await enqueueReconcile(manifests,user,scope,generation);
+    if(scope!==activeScope||generation!==authGeneration)return;
+    const remaining=(await allRecords("syncOutbox")).filter(o=>o.scope===scope);
+    if(!remaining.length)setSyncStatus("Library synced across your signed-in devices.");
+    else setSyncStatus(remaining.length+" pending changes.");
+    succeeded=true;
+  }catch(error){if(scope===activeScope)setSyncStatus("Sync error: "+cloudError(error));}
+  finally{
+    flushing=false;
+    if(succeeded&&scope===activeScope){const pending=(await allRecords("syncOutbox")).some(o=>o.scope===scope);if(pending)scheduleFlush(450);}
+    else if(scope!==activeScope&&cloudUser)scheduleFlush(50);
+  }
+}
+async function authChanged(user){
+  const generation=++authGeneration;clearTimeout(flushTimer);unwatchBooks?.();unwatchProgress?.();unwatchBooks=unwatchProgress=null;
+  const oldScope=activeScope;cloudUser=user;activeScope=user?cloud.scopeFor(user):null;deferredReadId=null;
+  if(oldScope!==activeScope&&$("book-dialog").open)$("book-dialog").close();
+  await loadBooks();if(generation!==authGeneration)return;
+  if(oldScope!==activeScope&&currentScreen==="reader"&&oldScope!==null)navigate("collections",currentCategory,null,true);
+  else if(currentScreen==="entrance")afterAuthRoute();
+  else if(location.hash.startsWith("#read/")&&activeScope&&!books.some(b=>b.id===currentBook?.id))afterAuthRoute();
+  else refreshVisibleLibrary();
+  if(!user){setSyncStatus("Sign in with Google to open your synced library. Local device books remain available.");return;}
+  const scope=activeScope;setSyncStatus("Fetching your private library…");
+  unwatchBooks=cloud.watchBooks(user,list=>enqueueReconcile(list,user,scope,generation).catch(()=>{}),e=>{if(scope===activeScope)setSyncStatus("Sync error: "+cloudError(e));});
+  unwatchProgress=cloud.watchProgress(user,list=>acceptRemoteProgress(list,scope),e=>{if(scope===activeScope)setSyncStatus("Sync error: "+cloudError(e));});
+  scheduleFlush(50);
+}
+async function initCloud(){
+  if(!cloudConfigured){updateSyncUI();return;}
+  try{
+    cloud=await createCloud();cloudReady=true;updateSyncUI();
+    unwatchAuth?.();unwatchAuth=cloud.onAuth(user=>{authChanged(user).catch(e=>{setSyncStatus("Sync error: "+cloudError(e));});});
+  }catch(error){setSyncStatus("Sync error: "+cloudError(error));cloudReady=false;restoreRoute();}
+}
+$("sync-sign-in").onclick=async()=>{
+  if(!cloud||!cloudReady)return;
+  $("sync-sign-in").disabled=true;
+  try{await cloud.signIn();}catch(e){setSyncStatus("Sign-in error: "+cloudError(e));}
+  finally{$("sync-sign-in").disabled=false;}
+};
+$("sync-sign-out").onclick=async()=>{
+  if(!cloud)return;
+  try{await cloud.signOut();}catch(e){setSyncStatus("Sign-out error: "+cloudError(e));}
+};
+$("sync-retry").onclick=()=>{if(!cloudReady)initCloud();else if(cloudUser)scheduleFlush(0);};
+$("sync-local-import").onclick=async()=>{
+  if(!activeScope)return;
+  const local=await allRecords("books"),existing=new Set(books.map(b=>b.id));
+  const fresh=local.filter(b=>!existing.has(b.id)).map(b=>({...b,updated:Date.now()}));
+  if(!fresh.length){notify("All device books already exist in this cloud library.");return;}
+  if(!confirm("Copy "+fresh.length+" device books to your signed-in cloud account? Their manuscripts and covers will be stored in your private Firebase library."))return;
+  try{await storeBooks(fresh);refreshVisibleLibrary();notify("Device books copied; cloud sync queued.");}catch(e){setSyncStatus("Import error: "+cloudError(e));}
+};
+window.addEventListener("online",()=>{if(cloudUser)scheduleFlush(50);else if(cloudConfigured&&!cloudReady)initCloud();});
+window.addEventListener("offline",()=>{if(cloudUser)setSyncStatus("Offline — changes are saved here and queued.");});
+try{
+  await loadBooks();
+  if(cloudConfigured){initCloud();}
+  else{restoreRoute();updateSyncUI();}
+}catch(err){show("entrance");notify("Browser storage is unavailable. Books cannot be saved in this session.");}

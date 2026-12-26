@@ -4,7 +4,7 @@ import {createCloud,cloudConfigured} from "./cloud-sync.js";
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;};
 const categories=[
- {id:"stories",name:"stories",color:"#6A0A1F",text:"#F5F2EE"},
+ {id:"stories",name:"lores",color:"#6A0A1F",text:"#F5F2EE"},
  {id:"shorts",name:"shorts",color:"#8B2C3C",text:"#F5F2EE"},
  {id:"self-improvements",name:"self improvements",color:"#6C7A89",text:"#F5F2EE"},
  {id:"businesses",name:"businesses",color:"#D9DDE2",text:"#6A0A1F"},

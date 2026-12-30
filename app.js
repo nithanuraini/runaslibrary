@@ -1,4 +1,6 @@
-import {parseDocx,parsePdf,splitChapters,toChapterText,fromChapterText} from "./parsers.js";
+import {openPDF,mountPDF} from "./pdf-reader.js";
+let pdfFile=null,closePDF=null;
+import {parseDocx,splitChapters,toChapterText,fromChapterText} from "./parsers.js";
 import {createCloud,cloudConfigured} from "./cloud-sync.js";
 
 const $=id=>document.getElementById(id);
@@ -127,7 +129,7 @@ function navigate(view,cat=currentCategory,book=null,replace=false){
 function show(view,cat=currentCategory,book=null){
   if(view==="reader"&&!book)view="shelf";
   $("annotate").hidden=true;
-  if(view!=="reader"){$("notebook").close();$("preferences").close();pending=null;}
+  if(view!=="reader"){closePDF?.();closePDF=null;$("notebook").close();$("preferences").close();pending=null;}
   $("reader").classList.remove("quiet");
   currentScreen=view;currentCategory=cat;
   for(const s of ["entrance","collections","shelf","reader"])$(s).hidden=s!==view;
@@ -363,6 +365,17 @@ function renderReader(b){
   safeLocalSet("recent:"+(activeScope||"device"),b.id);
   currentBook=b;currentCategory=b.category;$("reader-title").textContent=b.title;
   const saved=activeScope?Number(readCloudProgress(b.id)?.chapter):Number(safeLocalGet("chapter:"+b.id));
+  closePDF?.();closePDF=null;
+  $("reader").classList.toggle("pdf",!!b.pdf);
+  $("pdf-panel").hidden=!b.pdf;
+  if(b.pdf){
+    $("chapter-content").replaceChildren();$("chapter-tabs").replaceChildren();
+    closePDF=mountPDF(b.pdf,saved,page=>{
+      if(activeScope)recordProgress(b.id,page,0);
+      else safeLocalSet("chapter:"+b.id,String(page));
+    });
+    return;
+  }
   currentChapter=Number.isInteger(saved)&&saved>=0&&saved<b.chapters.length?saved:0;
   renderChapterTabs();renderChapter(currentChapter,false);
 }
@@ -422,7 +435,7 @@ function renderChapter(index,userAction){
 }
 let ignoreProgressUntil=0,progressWriteTimer=null;
 $("reading-scroll").addEventListener("scroll",()=>{
-  if(currentScreen!=="reader"||!currentBook)return;
+  if(currentScreen!=="reader"||!currentBook||currentBook.pdf)return;
   const sc=$("reading-scroll");
   if(!activeScope){safeLocalSet("scroll:"+currentBook.id+":"+currentChapter,String(sc.scrollTop));return;}
   if(Date.now()<ignoreProgressUntil)return;
@@ -446,13 +459,15 @@ function displayReview(chapters){
 }
 function openEditor(book=null,cat=currentCategory){
   const dialog=$("book-dialog");if(dialog.open)return;
+  pdfFile=book?.pdf||null;
   editingId=book?.id||null;coverToken++;importedParagraphs=null;importedChapters=book?.chapters||null;reviewArea=null;originalReview="";parseToken++;isParsing=false;
   $("book-form").reset();$("dialog-title").textContent=book?"Book settings":"Add a book";
   $("book-title").value=book?.title||"";$("book-category").value=book?.category||cat;
   $("book-file").required=!book;$("delete-book").hidden=!book;$("save-book").disabled=false;
   setCover(book?.cover||"");$("chapter-review").hidden=true;$("chapter-review").replaceChildren();
-  if(book){setStatus("Choose a new manuscript only if you want to replace the current one.");displayReview(book.chapters);}
-  else setStatus("Chapter headings such as Prolog, Chapter 1, Bab 1 and Epilog are detected automatically.");
+  if(pdfFile)setStatus("Original PDF saved. Choose a file only to replace it.");
+  else if(book){setStatus("Choose a new manuscript only if you want to replace the current one.");displayReview(book.chapters);}
+  else setStatus("PDF keeps the original pages. DOCX detects chapter headings automatically.");
   dialog.showModal();
 }
 $("add-collection").onclick=()=>openEditor(null,currentCategory);
@@ -463,23 +478,32 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.c
 $("book-dialog").addEventListener("close",()=>{parseToken++;coverToken++;isParsing=false;});
 $("book-file").addEventListener("change",async()=>{
   const file=$("book-file").files[0];if(!file)return;
-  const token=++parseToken;
-  if(file.size>70*1024*1024){setStatus("Please choose a manuscript smaller than 70 MB.");$("book-file").value="";return;}
+  const token=++parseToken;pdfFile=null;isParsing=false;$("save-book").disabled=false;
+  if(file.size>70*1024*1024){$("save-book").disabled=true;setStatus("Please choose a manuscript smaller than 70 MB.");$("book-file").value="";return;}
   if(!$("book-title").value.trim())$("book-title").value=file.name.replace(/\.(docx|pdf)$/i,"");
   importedParagraphs=null;importedChapters=null;reviewArea=null;$("chapter-review").hidden=true;
   isParsing=true;$("save-book").disabled=true;setStatus("Opening manuscript…");
   try{
     let paragraphs;
     if(/\.docx$/i.test(file.name))paragraphs=await parseDocx(file);
-    else if(/\.pdf$/i.test(file.name))paragraphs=await parsePdf(file,(n,total)=>{if(token===parseToken)setStatus("Extracting PDF text: page "+n+" of "+total+"…");});
+    else if(/\.pdf$/i.test(file.name)){
+      setStatus("Checking original PDF pages…");
+      const data=(await readData(file)).split(",")[1];
+      const pdf=await openPDF(data),count=pdf.numPages;
+      await pdf.destroy();
+      if(token!==parseToken)return;
+      pdfFile=data;importedChapters=[];
+      setStatus(count+" "+(count===1?"page":"pages")+" · Original PDF layout preserved.");
+      return;
+    }
     else throw new Error("Choose a .docx or .pdf file.");
     if(token!==parseToken)return;
     importedParagraphs=paragraphs;importedChapters=splitChapters(paragraphs,$("book-title").value);
-    displayReview(importedChapters);setStatus(/\.pdf$/i.test(file.name)?"PDF imported. Check the detected paragraphs and chapter breaks.":"Word manuscript imported. Original paragraph spacing and basic emphasis are retained.");
+    displayReview(importedChapters);setStatus("Word manuscript imported. Original paragraph spacing and basic emphasis are retained.");
   }catch(error){
     if(token!==parseToken)return;
     setStatus(error.message||"Could not open this manuscript.");$("book-file").value="";
-  }finally{if(token===parseToken){isParsing=false;$("save-book").disabled=false;}}
+  }finally{if(token===parseToken){isParsing=false;$("save-book").disabled=!pdfFile&&!importedChapters;}}
 });
 function readData(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(file);});}
 $("cover-file").addEventListener("change",async()=>{
@@ -496,8 +520,11 @@ $("book-form").addEventListener("submit",async e=>{
   if(reviewArea&&reviewArea.value!==originalReview)chapters=fromChapterText(reviewArea.value);
   else if(importedParagraphs)chapters=splitChapters(importedParagraphs,title);
   else chapters=importedChapters||old?.chapters;
-  if(!chapters?.some(c=>c.paragraphs?.some(p=>p.text.trim()))){setStatus("A readable manuscript is required.");return;}
-  const updated={id:old?.id||crypto.randomUUID(),title,category:cat,cover:coverData,chapters,notes:cleanNotes(old?.notes),updated:Date.now()};
+  if(!pdfFile&&!chapters?.some(c=>c.paragraphs?.some(p=>p.text.trim()))){setStatus("A readable manuscript is required.");return;}
+  const updated={id:old?.id||crypto.randomUUID(),title,category:cat,cover:coverData,chapters,...(pdfFile?{pdf:pdfFile}:{}),notes:cleanNotes(old?.notes),updated:Date.now()};
+  if(activeScope&&pdfFile&&new Blob([JSON.stringify(updated)]).size>35*1024*1024){
+    setStatus("This PDF and cover exceed the 35 MiB encoded sync limit. Choose a smaller PDF (about 26 MiB or less) or cover.");return;
+  }
   $("save-book").disabled=true;
   try{
     await storeBooks([updated]);$("book-dialog").close();
@@ -523,6 +550,7 @@ $("export-library").onclick=()=>{
 };
 function sanitizeBackup(book){
   if(!book||typeof book.title!=="string"||!book.title.trim()||!Array.isArray(book.chapters)||!categories.some(c=>c.id===book.category))throw new Error("Invalid book in backup.");
+  if(book.pdf!==undefined&&(typeof book.pdf!=="string"||!book.pdf.length||book.pdf.length>98000000||book.pdf.length%4||/[^a-zA-Z0-9+/=]/.test(book.pdf)))throw Error("Invalid PDF data in backup.");
   const chapters=book.chapters.map(ch=>{
     if(!ch||typeof ch.label!=="string"||!Array.isArray(ch.paragraphs))throw new Error("Invalid chapter in backup.");
     return {label:ch.label.slice(0,20),title:typeof ch.title==="string"?ch.title.slice(0,300):"",paragraphs:ch.paragraphs.map(p=>{
@@ -534,7 +562,7 @@ function sanitizeBackup(book){
     })};
   });
   const cover=typeof book.cover==="string"&&/^data:image\/(jpeg|png|webp|gif|avif|bmp);base64,/i.test(book.cover)?book.cover:"";
-  return {id:typeof book.id==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(book.id)?book.id:crypto.randomUUID(),title:book.title.slice(0,300),category:book.category,chapters,cover,notes:cleanNotes(book.notes),updated:Number.isFinite(book.updated)?book.updated:Date.now()};
+  return {id:typeof book.id==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(book.id)?book.id:crypto.randomUUID(),title:book.title.slice(0,300),category:book.category,chapters,cover,...(book.pdf?{pdf:book.pdf}:{}),notes:cleanNotes(book.notes),updated:Number.isFinite(book.updated)?book.updated:Date.now()};
 }
 $("backup-file").addEventListener("change",async()=>{
   const f=$("backup-file").files[0];if(!f)return;

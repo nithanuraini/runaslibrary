@@ -85,6 +85,17 @@
         <h1 id="reader-title"></h1>
         <nav id="chapter-tabs" class="chapter-tabs" aria-label="Chapters" role="tablist"></nav>
       </header>
+      <section id="pdf-panel" hidden aria-label="PDF reader">
+        <div id="pdf-view"><div id="pdf-pages"></div><div id="pdf-status" role="status"></div></div>
+        <div id="pdf-bar">
+          <button id="pdf-prev" aria-label="Previous pages">‹</button>
+          <label><input id="pdf-jump" type="number" min="1" inputmode="numeric" aria-label="Go to page"><span id="pdf-count"></span></label>
+          <button id="pdf-next" aria-label="Next pages">›</button>
+          <button id="pdf-less" aria-label="Zoom out">−</button>
+          <button id="pdf-fit" aria-label="Fit pages to screen">Fit</button>
+          <button id="pdf-more" aria-label="Zoom in">+</button>
+        </div>
+      </section>
       <button id="leave-quiet" aria-label="Show reading controls">•••</button>
       <div id="meter" aria-hidden="true"></div><div id="reading-scroll" class="reading-scroll" tabindex="0" aria-label="Current chapter">
         <div id="watermark" aria-hidden="true"></div><article id="chapter-content" class="chapter-content" role="tabpanel"></article>

@@ -21,13 +21,13 @@ For a local preview, use `python -m http.server 8000` from this folder and visit
 
 ## Add books
 
-Choose a collection, then **Add book**. Upload a DOCX or selectable-text PDF, and choose an original cover image. Standalone Prolog/Prologue, Chapter 1, Bab 1, Epilog/Epilogue, and other supported chapter headings are detected. Use **Review or adjust chapter breaks** if necessary. In DOCX, paragraph spacing, alignment, indentation and basic emphasis are preserved unless you edit the plain-text chapter review. PDF reconstruction is approximate; scanned PDFs need OCR.
+Choose a collection, then **Add book**. Upload a DOCX or PDF, and choose an original cover image. For DOCX, standalone Prolog/Prologue, Chapter 1, Bab 1, Epilog/Epilogue, and other supported chapter headings are detected. Use **Review or adjust chapter breaks** if necessary. In DOCX, paragraph spacing, alignment, indentation and basic emphasis are preserved unless you edit the plain-text chapter review. PDFs retain their original pages including scans. Wide landscape screens pair pages 1–2, 3–4 and so on. Phones and portrait screens show one page. Use arrows, swipe, or type a page number. Fit resets zoom. Night mode leaves printed colors intact. Text notes and typesetting apply to DOCX. For older text imports open Book settings and replace the manuscript with the original PDF. Back up first if you have text highlights.
 
 Once signed in and configured, additions and edits are placed in your account's private synchronization queue and published to Firestore. Existing local books are preserved and can be explicitly copied to the signed-in account.
 
 ## Backups and storage
 
-**Library backup** exports the current account's library (or your local-device library if signed out) to a JSON backup. Keep this backup private. The app stores local books in IndexedDB; configured cloud mode uses a separate UID-scoped cache and persistent outbox. The project does not upload original DOCX/PDF binaries. Read SETUP_FIREBASE.md for the cloud limits, security rules, and migration instructions.
+**Library backup** exports the current account's library (or your local-device library if signed out) to a JSON backup. Keep this backup private. The app stores local books in IndexedDB; configured cloud mode uses a separate UID-scoped cache and persistent outbox. PDFs are saved in full in backups and synced books. DOCX remains parsed text. The cloud limit is 35 MiB after encoding including covers (roughly 26 MiB raw PDF before cover). Read SETUP_FIREBASE.md for the cloud limits, security rules, and migration instructions.
 
 All pages use solid white with soft, animated patches of light and coconut palm shadows, except when the reader’s night mode is enabled. The Steel & Sangria palette remains unchanged; uploaded covers are displayed as supplied. Book spines use twelve sampled color bands from each cover or a palette fallback. Reduced-motion preferences bypass the cinematic transitions.
 

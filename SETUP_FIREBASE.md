@@ -63,7 +63,7 @@ Google sign-in persists on a browser if the browser supports it. Sign out on a s
 
 ## 6. Important limits and troubleshooting
 
-- All imported content is parsed on the device; the cloud stores parsed chapter content, formatting metadata and cover artwork, not a downloadable copy of the original DOCX/PDF file. Retain the source files separately.
+- The cloud stores parsed DOCX chapters, metadata, covers and complete original PDFs encoded in the book payload. Retain the source files separately.
 - A synced book can have up to 35 MiB of serialized data (text and cover). It is split into UTF-8/base64 chunks so no individual Firestore document exceeds its size limit. A large input may remain saved locally with an explicit sync error; reduce the cover/manuscript size before retrying.
 - If disconnected after login, changes to cached books are queued in IndexedDB. They synchronize upon reconnecting. On a new device or after sign-out, internet access is required to authenticate and initially download the library.
 - Deletions are synced to the cloud; the previous content revision is cleaned up after publication when possible. Keep private backups of anything important.

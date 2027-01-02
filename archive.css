@@ -155,3 +155,18 @@ button{touch-action:manipulation}
 #results{max-height:40dvh;overflow:auto}
 @media(max-width:520px){.browse{font-size:12px;gap:4px}.browse select,.browse button{padding-inline:6px}}
 @media(max-height:500px){#shelf .browse{margin-top:2px}#shelf .shelf-scroll{--cover-h:40dvh}}
+
+#mark-tools{display:flex;justify-content:center;gap:2px;margin:0 auto 6px;font:12px Interface,sans-serif}
+#mark-tools button{background:transparent;color:#720e29;border:0;border-radius:18px;padding:6px clamp(5px,1.5vw,13px);min-height:34px;white-space:nowrap}
+.night #mark-tools button{color:#edbdc8}
+#mark-tools button:hover{background:#ae64752b}
+#mark-tools button[aria-pressed=true]{background:#720e29;color:white}
+#mark-tools [data-mode=marker][aria-pressed=true]{background:#ffdf75;color:#562e14}
+#mark-tools [data-mode=sticky][aria-pressed=true]{background:#fff0a6;color:#562e14}
+#chapter-content,.pdf-sheet{position:relative}
+.pdf-sheet{flex:none}
+.mark-layer{display:block;position:absolute;inset:0;pointer-events:none;z-index:1;text-indent:0;letter-spacing:normal}
+#reader:not(.pdf).night .mark-layer{--pen:#ffadbb}
+#reader[data-mark=pen],#reader[data-mark=marker],#reader[data-mark=erase],#reader[data-mark=sticky]{--capture:auto;--cursor:crosshair}
+#pdf-status:empty{display:none}
+@media(max-width:460px){#reader .reader-tools{gap:0}#reader #theme-label{display:none}#reader .reader-actions button{padding-inline:3px;min-width:32px}}

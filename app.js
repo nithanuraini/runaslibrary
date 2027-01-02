@@ -1,4 +1,12 @@
 import {openPDF,mountPDF} from "./pdf-reader.js";
+import {setupMarks,cleanMarks} from "./marks.js";
+const marks=setupMarks(()=>[currentBook,activeScope],(book,scope)=>{
+  if(activeScope!==scope)return notify("Account changed. This annotation could not be saved.");
+  book.updated=Date.now();
+  const cached=books.find(b=>b.id===book.id);
+  if(cached)Object.assign(cached,{marks:book.marks,updated:book.updated});
+  storeBooks([book]).catch(()=>notify("Annotation not saved. Check available storage."));
+},notify);
 let pdfFile=null,closePDF=null;
 import {parseDocx,splitChapters,toChapterText,fromChapterText} from "./parsers.js";
 import {createCloud,cloudConfigured} from "./cloud-sync.js";
@@ -129,7 +137,7 @@ function navigate(view,cat=currentCategory,book=null,replace=false){
 function show(view,cat=currentCategory,book=null){
   if(view==="reader"&&!book)view="shelf";
   $("annotate").hidden=true;
-  if(view!=="reader"){closePDF?.();closePDF=null;$("notebook").close();$("preferences").close();pending=null;}
+  if(view!=="reader"){marks.read();$("chapter-content").replaceChildren();closePDF?.();closePDF=null;$("notebook").close();$("preferences").close();pending=null;}
   $("reader").classList.remove("quiet");
   currentScreen=view;currentCategory=cat;
   for(const s of ["entrance","collections","shelf","reader"])$(s).hidden=s!==view;
@@ -399,6 +407,7 @@ async function openBook(book,front){
   await wait(400);ghost.hidden=true;ghost.replaceChildren();ghost.className="transition-cover";transitioning=false;revealCard(null);
 }
 function renderReader(b){
+  marks.read();
   safeLocalSet("recent:"+(activeScope||"device"),b.id);
   currentBook=b;currentCategory=b.category;$("reader-title").textContent=b.title;
   const saved=activeScope?Number(readCloudProgress(b.id)?.chapter):Number(safeLocalGet("chapter:"+b.id));
@@ -410,7 +419,7 @@ function renderReader(b){
     closePDF=mountPDF(b.pdf,saved,page=>{
       if(activeScope)recordProgress(b.id,page,0);
       else safeLocalSet("chapter:"+b.id,String(page));
-    });
+    },marks.attach);
     return;
   }
   currentChapter=Number.isInteger(saved)&&saved>=0&&saved<b.chapters.length?saved:0;
@@ -467,6 +476,7 @@ function renderChapter(index,userAction){
     $("turn").textContent="Next  ·  "+(next.title||next.label)+"   →";
     $("turn").onclick=()=>{renderChapter(index+1,true);sc.focus({preventScroll:true})}
   }
+  marks.attach(article,"chapter-"+index);
   highlight();meter();
   requestAnimationFrame(()=>{const tab=$("chapter-tab-"+index);if(!tab)return;const tabs=$("chapter-tabs");const rect=tab.getBoundingClientRect(),bounds=tabs.getBoundingClientRect();if(rect.left<bounds.left||rect.right>bounds.right)tabs.scrollLeft+=(rect.left+rect.right-bounds.left-bounds.right)/2;});
 }
@@ -558,7 +568,7 @@ $("book-form").addEventListener("submit",async e=>{
   else if(importedParagraphs)chapters=splitChapters(importedParagraphs,title);
   else chapters=importedChapters||old?.chapters;
   if(!pdfFile&&!chapters?.some(c=>c.paragraphs?.some(p=>p.text.trim()))){setStatus("A readable manuscript is required.");return;}
-  const updated={id:old?.id||crypto.randomUUID(),title,tags:parseTags($("book-tags").value),category:cat,cover:coverData,chapters,...(pdfFile?{pdf:pdfFile}:{}),notes:cleanNotes(old?.notes),updated:Date.now()};
+  const updated={id:old?.id||crypto.randomUUID(),title,tags:parseTags($("book-tags").value),category:cat,cover:coverData,chapters,...(pdfFile?{pdf:pdfFile}:{}),marks:cleanMarks(old?.marks),notes:cleanNotes(old?.notes),updated:Date.now()};
   if(activeScope&&pdfFile&&new Blob([JSON.stringify(updated)]).size>35*1024*1024){
     setStatus("This PDF and cover exceed the 35 MiB encoded sync limit. Choose a smaller PDF (about 26 MiB or less) or cover.");return;
   }
@@ -599,7 +609,7 @@ function sanitizeBackup(book){
     })};
   });
   const cover=typeof book.cover==="string"&&/^data:image\/(jpeg|png|webp|gif|avif|bmp);base64,/i.test(book.cover)?book.cover:"";
-  return {id:typeof book.id==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(book.id)?book.id:crypto.randomUUID(),title:book.title.slice(0,300),category:book.category,tags:parseTags(book.tags),chapters,cover,...(book.pdf?{pdf:book.pdf}:{}),notes:cleanNotes(book.notes),updated:Number.isFinite(book.updated)?book.updated:Date.now()};
+  return {id:typeof book.id==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(book.id)?book.id:crypto.randomUUID(),title:book.title.slice(0,300),category:book.category,tags:parseTags(book.tags),chapters,cover,...(book.pdf?{pdf:book.pdf}:{}),marks:cleanMarks(book.marks),notes:cleanNotes(book.notes),updated:Number.isFinite(book.updated)?book.updated:Date.now()};
 }
 $("backup-file").addEventListener("change",async()=>{
   const f=$("backup-file").files[0];if(!f)return;
@@ -891,7 +901,7 @@ function searchTitles(){
 const defaults={type:"original",size:"11",measure:"740",spacing:"",light:"on"}
 $("quiet").onclick=()=>{
   $("preferences").close()
-  $("reader").classList.add("quiet")
+  marks.read();$("reader").classList.add("quiet")
   $("leave-quiet").focus({preventScroll:true})
   meter()
 }
@@ -956,7 +966,7 @@ function highlight(){
 }
 function selected(){
   const s=getSelection(),root=$("chapter-content")
-  if(!s.rangeCount||s.isCollapsed||!root.contains(s.anchorNode)||!root.contains(s.focusNode))return null
+  if(currentBook?.pdf||!s.rangeCount||s.isCollapsed||!root.contains(s.anchorNode)||!root.contains(s.focusNode))return null
   const r=s.getRangeAt(0),prefix=new Range()
   prefix.selectNodeContents(root);prefix.setEnd(r.startContainer,r.startOffset)
   const quote=r.toString()

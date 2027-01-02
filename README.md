@@ -56,3 +56,12 @@ Replace index.html, archive.css, app.js and sw.js together in the same GitHub Pa
 Choose title order or update time on a shelf or in Search. This browser remembers the last choice. Update time includes changes to notes and book details.
 Each collection supplies a searchable tag automatically, such as #lore or #self-improvements. In Add a book or the reader's ••• menu, enter optional tags separated by spaces or commas. Use hyphens inside a phrase, like #slow-burn.
 Use All tags to filter a shelf. Search all shows clickable tags from all collections. Combine title words and several tags to require every term. Tap a selected tag again to remove it.
+
+## Page annotations
+
+For this reader update, deploy index.html, archive.css, app.js, marks.js, pdf-reader.js and sw.js together in your existing GitHub Pages directory. Keep your Firebase configuration. Refresh the page after deployment. Export a backup before updating.
+
+- Select Pen or Highlight and draw on the page. Select Eraser and tap a stroke to remove it. Read restores normal scrolling, swiping and selection.
+- Select + Sticky, then tap a spot on either PDF page or in the chapter. Type your note and drag its header to move it. Use − to fold, the pencil to reopen, and × to delete.
+- Annotations save with the book and are included in library backups. PDF marks use page coordinates. Text chapters use relative positions, so changing type size, spacing or screen width can shift marks in relation to the text. For an exact quote, select text in Read mode and use Highlight · Note.
+- Annotations add to the existing cloud size limit. Export a library backup regularly, especially when working offline.

@@ -17,7 +17,7 @@ export function spread(page,count,dual){
 export function twoPages(w,h,shortSide,touch){
   return w>h&&w>=720&&!(touch&&shortSide<600)
 }
-export function mountPDF(data,saved,remember){
+export function mountPDF(data,saved,remember,attach){
   const box=$('pdf-view'),row=$('pdf-pages'),status=$('pdf-status'),jump=$('pdf-jump')
   let doc,dead=false,seq=0,page=0,zoom=1,tasks=[],timer,start
   function dual(){
@@ -54,7 +54,11 @@ export function mountPDF(data,saved,remember){
         c.style.width=size.width*scale+'px';c.style.height=size.height*scale+'px'
         c.setAttribute('aria-label','PDF page '+(ids[i]+1))
         tasks.push(p.render({canvasContext:c.getContext('2d'),viewport}))
-        return c
+        const sheet=document.createElement('div')
+        sheet.className='pdf-sheet'
+        sheet.append(c)
+        attach(sheet,'pdf-'+ids[i])
+        return sheet
       })
       await Promise.all(tasks.map(t=>t.promise))
       if(dead||ticket!==seq)return
@@ -80,10 +84,10 @@ export function mountPDF(data,saved,remember){
   function resize(z){zoom=Math.min(4,Math.max(1,z));paint()}
   $('pdf-less').onclick=()=>resize(zoom-.5);$('pdf-more').onclick=()=>resize(zoom+.5);$('pdf-fit').onclick=()=>resize(1)
   function key(e){
-    if(!doc||document.querySelector('dialog[open]')||e.target===jump||e.altKey||e.ctrlKey||e.metaKey)return
+    if(e.target.closest('textarea,input')||!doc||document.querySelector('dialog[open]')||e.target===jump||e.altKey||e.ctrlKey||e.metaKey)return
     if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();turn(e.key==='ArrowLeft'?-1:1)}
   }
-  box.ontouchstart=e=>{start=e.touches.length===1&&zoom===1?e.touches[0]:null}
+  box.ontouchstart=e=>{start=!e.target.closest(".mark-layer")&&e.touches.length===1&&zoom===1?e.touches[0]:null}
   box.ontouchend=e=>{
     if(!start)return
     const t=e.changedTouches[0],dx=t.clientX-start.clientX,dy=t.clientY-start.clientY
@@ -91,7 +95,21 @@ export function mountPDF(data,saved,remember){
     if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1)
   }
   document.addEventListener('keydown',key)
-  const observer=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(paint,100)})
+  // Keep the editor mounted while a mobile keyboard changes the viewport.
+  function repaintAfterTyping(){
+    clearTimeout(timer)
+    timer=setTimeout(()=>{
+      if(dead)return
+      const active=document.activeElement
+      const editor=active?.shadowRoot?.activeElement
+      if(row.contains(active)&&editor?.tagName==='TEXTAREA'){
+        editor.addEventListener('blur',repaintAfterTyping,{once:true})
+        return
+      }
+      paint()
+    },120)
+  }
+  const observer=new ResizeObserver(repaintAfterTyping)
   observer.observe(box)
   status.textContent='Opening PDF…'
   openPDF(data).then(pdf=>{

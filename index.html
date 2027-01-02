@@ -55,11 +55,14 @@
       <div class="breeze" aria-hidden="true"></div>
       <header class="desk-header">
         <button class="quiet-btn" id="back-collections">← Collections</button>
-        <div class="order"><span class="kicker" id="number"></span>
-        <select id="order" aria-label="Sort books"><option value="az">A–Z</option><option value="za">Z–A</option><option value="recent">Recent</option></select></div>
+        <span class="kicker" id="number"></span>
         <button class="quiet-btn" id="add-shelf">+ Add book</button>
       </header>
-      <h1 id="collection-title"></h1><div id="shelf-scroll" class="shelf-scroll" tabindex="0" aria-label="Bookshelf. Scroll left or right.">
+      <h1 id="collection-title"></h1><div class="browse">
+        <select id="order" aria-label="Sort books"><option value="az">Title A–Z</option><option value="za">Title Z–A</option><option value="recent">Last updated</option><option value="old">Oldest update</option></select>
+        <select id="tag-filter" aria-label="Filter shelf by hashtag"></select>
+        <button id="shelf-find" type="button">Search all</button>
+      </div><div id="shelf-scroll" class="shelf-scroll" tabindex="0" aria-label="Bookshelf. Scroll left or right.">
         <div id="book-grid" class="book-grid"></div>
         <div id="empty-shelf" class="empty-shelf" hidden>
           <div class="empty-book" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -106,7 +109,9 @@
   </main>
   <dialog class="dialog" id="search-dialog" aria-label="Search books">
     <div class="dialog-heading"><h2>Find a book</h2><button class="close-btn" data-close="search-dialog" aria-label="Close">×</button></div>
-    <input id="query" type="search" autofocus placeholder="Search all titles" aria-label="Book title">
+    <input id="query" type="search" autofocus placeholder="Title, collection or #tag" aria-label="Search books">
+    <div class="browse"><select id="search-order" aria-label="Sort search results"></select><span id="matches" role="status"></span></div>
+    <div id="tag-list" aria-label="Filter by hashtag"></div>
     <div id="results"></div>
   </dialog>
   <dialog class="dialog" id="preferences" aria-label="Reading preferences">
@@ -134,6 +139,7 @@
       <div class="dialog-heading"><h2 id="dialog-title">Add a book</h2><button type="button" class="close-btn" data-close="book-dialog" aria-label="Close">×</button></div>
       <label>Title<input id="book-title" required autocomplete="off" placeholder="Book title"></label>
       <label>Collection<select id="book-category"></select></label>
+      <label>Hashtags (optional)<input id="book-tags" autocomplete="off" placeholder="#romance #slow-burn #taiwan"></label>
       <label>Visibility<select id="visibility"><option value="private">Private · Only me</option><option value="public">Public · All signed-in readers</option><option value="unlisted">Unlisted · Signed-in readers with link</option></select></label>
       <p id="sharing-help"></p><button type="button" id="share-link" class="text-btn" hidden>Copy reading link</button>
       <label class="file-label">Manuscript <span>(DOCX or PDF)</span><input id="book-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>

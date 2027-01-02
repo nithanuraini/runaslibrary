@@ -48,3 +48,11 @@ The bundled Firebase JS SDK is version 11.10.0 (Apache 2.0). The service worker 
 - Annotations are part of each saved book. They travel in JSON backups and use the same cloud queue as a manuscript edit. Replacing a manuscript may move text. A saved note retains its quotation even if the original position no longer matches. Export a backup before replacing books.
 - Deploy to the same repository and URL to retain browser storage. Upload all contents, including the new stylesheet, fonts and service worker. After loading the update online, close all library tabs and reopen the site. If the previous edition is still visible, reload once. Keep a backup before updating.
 - Cormorant Garamond, Parisienne and Manrope are bundled with their licenses under assets/fonts. No remote font service is needed.
+
+## Sorting and hashtags
+
+Replace index.html, archive.css, app.js and sw.js together in the same GitHub Pages directory. Keep your current Firebase configuration. Refresh after deployment and reopen the tab if an old offline copy is still visible.
+
+Choose title order or update time on a shelf or in Search. This browser remembers the last choice. Update time includes changes to notes and book details.
+Each collection supplies a searchable tag automatically, such as #lore or #self-improvements. In Add a book or the reader's ••• menu, enter optional tags separated by spaces or commas. Use hyphens inside a phrase, like #slow-burn.
+Use All tags to filter a shelf. Search all shows clickable tags from all collections. Combine title words and several tags to require every term. Tap a selected tag again to remove it.

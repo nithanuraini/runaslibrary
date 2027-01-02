@@ -143,3 +143,15 @@ button{touch-action:manipulation}
 #pdf-less{margin-left:clamp(2px,3vw,38px)}
 @media(max-width:390px){#pdf-bar{gap:1px;font-size:12px}#pdf-bar button{min-width:31px}#pdf-bar #pdf-jump{width:3em}#pdf-less{margin-left:2px}}
 @media(max-height:500px){.pdf #reader-title{display:none}#pdf-bar button{height:32px}}
+
+.browse,#tag-list{display:flex;align-items:center;gap:7px;position:relative;font:13px Interface,sans-serif;color:#6a0a1f}
+.browse{justify-content:center;margin:10px auto 0;max-width:96%;flex:none}
+.browse select,#search-dialog .browse select,.browse button,#tag-list button{width:auto;min-width:0;max-width:35vw;color:inherit;background:#fffdf9b8;border:1px solid #6a0a1f38;border-radius:30px;padding:7px 11px;font:inherit;min-height:35px;cursor:pointer}
+.browse button{white-space:nowrap;flex:none}
+#search-dialog .browse{justify-content:space-between;max-width:none;margin:12px 0}
+#tag-list{flex-wrap:wrap;overflow:auto;max-height:19dvh}
+#tag-list button{max-width:100%;overflow-wrap:anywhere}
+#tag-list button[aria-pressed=true],.browse button:hover{background:#6a0a1f;color:white}
+#results{max-height:40dvh;overflow:auto}
+@media(max-width:520px){.browse{font-size:12px;gap:4px}.browse select,.browse button{padding-inline:6px}}
+@media(max-height:500px){#shelf .browse{margin-top:2px}#shelf .shelf-scroll{--cover-h:40dvh}}
